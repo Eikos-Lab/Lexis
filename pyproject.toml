@@ -1,7 +1,7 @@
 [project]
-name = "opus-zero"
+name = "lexis"
 version = "0.1.0"
-description = "Movement I · Lexis: a from-scratch Transformer on Zhu Shenghao's Shakespeare."
+description = "A Chinese language model trained from scratch on Zhu Shenghao's Shakespeare."
 requires-python = ">=3.12,<3.13"
 dependencies = ["torch>=2.6", "numpy>=2.0", "matplotlib>=3.9"]
 
@@ -13,7 +13,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/opus"]
+packages = ["src/lexis"]
 
 [tool.ruff]
 line-length = 100

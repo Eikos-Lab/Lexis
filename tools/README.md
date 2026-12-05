@@ -16,12 +16,12 @@ tools/gpu selftest          # 真机自检：抢卡、跑基准、取回、ssh�
 tools/gpu up                # 抢一张卡留着：先 L4，抢不到回落 T4
 tools/gpu up G4             # 先抢 G4，抢不到依次回落 A100 → L4 → T4
 tools/gpu up G4 L4          # 同上，但最低只接受 L4；只要某一种就写两遍，如 up A100 A100
-tools/gpu run python -m opus.xxx ...   # 同步最新代码 → 在那张卡上跑 → 结果拉回 runs/；可以反复 run
+tools/gpu run python -m lexis.xxx ...   # 同步最新代码 → 在那张卡上跑 → 结果拉回 runs/；可以反复 run
 tools/gpu shell             # 进那台机器的终端，随手试东西
 tools/gpu status            # 租着什么卡、开了多久、compute units 余额
 tools/gpu down              # 还卡
 
-tools/gpu once G4 L4 python -m opus.xxx ...  # 夜场：抢卡 + 跑 + 取回 + 还卡（型号可省略）
+tools/gpu once G4 L4 python -m lexis.xxx ...  # 夜场：抢卡 + 跑 + 取回 + 还卡（型号可省略）
 tools/gpu pull              # 连接断了之后：看进度，跑完了就取回
 ```
 
@@ -31,7 +31,7 @@ tools/gpu pull              # 连接断了之后：看进度，跑完了就取�
 - 所以训练代码要定期把检查点写进 `runs/<任务名>/`（先写临时文件再 `os.replace`，免得同步到半个文件）。`run` 跑的过程中每 10 分钟把 VM 上新写的东西同步回 Mac；VM 没了就从 Mac 上的检查点续训：
 
   ```bash
-  tools/gpu run --with runs/hamlet python -m opus.train ... --resume runs/hamlet/ckpt.pt
+  tools/gpu run --with runs/hamlet python -m lexis.train ... --resume runs/hamlet/ckpt.pt
   ```
 
 - 卡租着就一直计费，不跑任务也一样，而且闲置太久会被回收：用完记得 `tools/gpu down`；`tools/gpu status` 看开了多久、还剩多少 compute units。
