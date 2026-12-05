@@ -1,0 +1,461 @@
+#!/usr/bin/env bash
+# 租 Colab 的 GPU 来用。全程只有一台叫 lexis 的 VM：抢到后一直留着，直到 down。
+#
+#   tools/gpu up                    抢一张卡留着：先 L4，抢不到回落 T4
+#   tools/gpu up G4                 先抢 G4，抢不到依次回落 A100 → L4 → T4
+#   tools/gpu up G4 L4              先抢 G4，最低接受 L4（G4 → A100 → L4）
+#   tools/gpu up A100 A100          只要 A100，不回落
+#   tools/gpu run 命令...            同步最新代码 → 在那张卡上跑 → 结果拉回 runs/；可以反复 run
+#                                   跑的过程中每 10 分钟把 VM 上新写的检查点、日志同步回 Mac 的 runs/
+#   tools/gpu run --with runs/xx 命令...   续训：把 Mac 上 runs/xx 一起带上新 VM
+#   tools/gpu shell                 进那台机器的终端（代码在 /content/lexis）
+#   tools/gpu status                租着什么卡、开了多久、compute units 余额
+#   tools/gpu pull                  连接断了之后：看进度；跑完了就把结果取回来
+#   tools/gpu down                  还卡
+#   tools/gpu once [型号 [最低]] [--with runs/xx] 命令...  夜场：抢卡 + 跑 + 取回 + 还卡
+#   tools/gpu vscode                配好 VS Code 远程连接（只需一次），之后在 VS Code 里连 colab-lexis
+#   tools/gpu selftest              真机自检：抢卡、跑基准、ssh、VS Code 用的连接、还卡
+#
+# 型号从高到低：H100 > G4 > A100 > L4 > T4（大致按算力和每小时消耗排）。
+# 抢卡：每轮从你要的型号开始往下各申请一次，第一张成功的就用。没资格（400）的划掉；
+# 没货（412）或服务器忙（503）的下一轮再试；两轮之间等 1、2、3、4、5、5… 分钟，最多 20 轮（-r 可改）。
+#
+# Google AI Pro 带的 Colab 没有后台执行：跑任务时 Mac 要醒着、连着；连接一断 VM 可能很快被回收。
+# 所以训练代码要定期把检查点写进 runs/<任务名>/（先写临时文件再改名），断了就用 --with 续训。
+#
+# 注意：这个脚本要能在 macOS 自带的 bash 3.2 上跑——变量一律写成 ${x}，
+# 可能为空的参数列表写成 ${1+"$@"}，不用关联数组。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SELF="${ROOT}/tools/gpu"
+S="lexis"
+STATE="${ROOT}/runs/.gpu"                 # 本地记录：租卡时间、卡型、上一次 run 的名字
+KEY="${HOME}/.ssh/colab_lexis_ed25519"    # 专用密钥，只用来连 Colab 的 VM
+COLAB="$(command -v colab || echo "${HOME}/.local/bin/colab")"
+LADDER="H100 G4 A100 L4 T4"               # 从高到低
+SYNC_EVERY="${LEXIS_SYNC_EVERY:-600}"     # VM 上多久打一次检查点快照（秒）
+POLL="${LEXIS_POLL:-60}"                  # Mac 多久看一次有没有新快照（秒）
+DEFAULT_TOP="L4"
+
+die() { echo "$*" >&2; exit 1; }
+need_colab() { [[ -x "${COLAB}" ]] || die "没找到 colab 命令：uv tool install google-colab-cli"; }
+
+# lexis 这台 VM 现在开着吗？（colab 命令本身失败时直接报错退出）
+alive() {
+  local st
+  st="$("${COLAB}" status -s "${S}" 2>&1)" || {
+    tail -n 3 <<<"${st}" >&2
+    die "colab 命令失败：登录失效的话运行 colab sessions 重新登录"
+  }
+  ! grep -q "not found" <<<"${st}"
+}
+
+minutes_up() {
+  [[ -f "${STATE}/up" ]] || { echo "?"; return; }
+  echo $(( ($(date +%s) - $(cut -d' ' -f1 "${STATE}/up")) / 60 ))
+}
+
+ensure_key() {
+  [[ -f "${KEY}" ]] && return
+  mkdir -p "${HOME}/.ssh" && chmod 700 "${HOME}/.ssh"
+  ssh-keygen -q -t ed25519 -N "" -C "colab-lexis" -f "${KEY}"
+  echo "生成了连 Colab 专用的密钥 ${KEY}"
+}
+
+is_gpu() { case " ${LADDER} " in *" $1 "*) return 0 ;; esac; return 1; }
+upper() { tr '[:lower:]' '[:upper:]' <<<"$1"; }
+
+# 解析开头的型号（最多两个：最想要的、最低接受的）和 -r N，算出要抢的列表 GPUS；
+# 剩下的参数原样放进 REST（once 用它当命令）
+parse_gpu_opts() {
+  local top="" floor="" u g on=0
+  ROUNDS=20 REST=()
+  while (( $# )); do
+    u="$(upper "$1")"
+    if [[ "$1" == -r ]]; then
+      ROUNDS="$2"; shift 2
+    elif [[ -z "${floor}" ]] && is_gpu "${u}"; then
+      if [[ -z "${top}" ]]; then top="${u}"; else floor="${u}"; fi
+      shift
+    else
+      break
+    fi
+  done
+  REST=(${1+"$@"})
+  top="${top:-${DEFAULT_TOP}}"
+  floor="${floor:-T4}"
+  GPUS=""
+  for g in ${LADDER}; do
+    if [[ "${g}" == "${top}" ]]; then on=1; fi
+    if (( on )); then GPUS="${GPUS}${g} "; fi
+    if [[ "${g}" == "${floor}" ]]; then break; fi
+  done
+  [[ -n "${GPUS}" ]] || die "最低接受的 ${floor} 比想要的 ${top} 还高了。型号从高到低：${LADDER}"
+  return 0
+}
+
+grab() {
+  local gpus="$1" rounds="$2" round=1 wait=0 left g out want
+  want="${gpus%% *}"
+  while (( round <= rounds )); do
+    left=""
+    for g in ${gpus}; do
+      printf '[%s] 第 %s 轮：申请 %s … ' "$(date +%H:%M:%S)" "${round}" "${g}"
+      if out="$("${COLAB}" new -s "${S}" --gpu "${g}" 2>&1)"; then
+        echo "抢到了，正在连接"
+        if wait_ready; then
+          if [[ "${g}" != "${want}" ]]; then echo "  （想要 ${want}，回落到了 ${g}）"; fi
+          mkdir -p "${STATE}"
+          echo "$(date +%s) ${g}" >"${STATE}/up"
+          return 0
+        fi
+        "${COLAB}" stop -s "${S}" >/dev/null 2>&1 || true
+        echo "  这台一直连不上，已经还掉（只计了几分钟），接着抢"
+        left="${left}${g} "
+      elif grep -q "Backend rejected accelerator" <<<"${out}"; then
+        echo "账号没有这种卡的资格，以后不再申请"
+      elif grep -q "Allocation refused" <<<"${out}"; then
+        echo "没货（或你开着的会话太多）"; left="${left}${g} "
+      elif grep -qE "Service Unavailable|Bad Gateway|Gateway Timeout|Read timed out" <<<"${out}"; then
+        echo "服务器忙"; left="${left}${g} "
+      else
+        echo "出错了"; tail -n 4 <<<"${out}" >&2
+        die "不是没货，而是别的错误。登录失效的话运行 colab sessions；其他情况把上面几行发给我。"
+      fi
+    done
+    gpus="${left}"
+    [[ -n "${gpus}" ]] || die "这些型号你的账号都没有资格。换低一点的，例如 tools/gpu up L4"
+    if (( round < rounds )); then
+      if (( wait < 300 )); then wait=$((wait + 60)); fi
+      echo "  这一轮没抢到，$((wait / 60)) 分钟后再试（Ctrl-C 放弃）"
+      sleep "${wait}"
+    fi
+    round=$((round + 1))
+  done
+  die "抢了 ${rounds} 轮都没抢到。换个时间，或者换一组卡。"
+}
+
+# 新开的 VM 有时要等一会儿才连得稳（Colab 命令行会报 "Connection was lost"）。
+# 最多试 4 次、每次隔 10 秒；都连不上就返回失败，由 grab 把这台还掉、接着抢。
+wait_ready() {
+  local i out
+  for i in 1 2 3 4; do
+    if out="$("${COLAB}" exec -s "${S}" <<<'print("LEXIS_READY")' 2>&1)" && grep -q LEXIS_READY <<<"${out}"; then
+      return 0
+    fi
+    echo "  还连不上（$(tail -n 1 <<<"${out}" | cut -c1-70)）（${i}/4）"
+    if (( i < 4 )); then sleep 10; fi
+  done
+  return 1
+}
+
+# 抢到后看一眼这台机器（只是展示信息，失败了不影响使用）
+spec() {
+  local out
+  if out="$("${COLAB}" exec -s "${S}" 2>/dev/null <<'PY'
+import os, shutil, torch
+p = torch.cuda.get_device_properties(0)
+ram = int(open("/proc/meminfo").readline().split()[1]) / 2**20
+disk = shutil.disk_usage("/content")
+print(f"  {p.name} · 显存 {p.total_memory / 2**30:.0f} GiB · CPU {os.cpu_count()} 核 · "
+      f"内存 {ram:.0f} GiB · 硬盘剩 {disk.free / 2**30:.0f} GiB")
+PY
+  )" && [[ -n "${out}" ]]; then
+    echo "${out}"
+  else
+    echo "  （没拿到这台机器的配置信息，不影响使用）"
+  fi
+}
+
+up_with() {
+  if alive; then
+    echo "已经租着一张卡（$(cut -d' ' -f2 "${STATE}/up" 2>/dev/null || echo '?')，开了 $(minutes_up) 分钟）。"
+    return 0
+  fi
+  grab "$1" "$2"
+  spec
+  [[ -n "${ONCE:-}" ]] || echo "用法：tools/gpu run 命令…    不用了：tools/gpu down"
+}
+
+cmd_up() {
+  need_colab
+  parse_gpu_opts ${1+"$@"}
+  (( ${#REST[@]} == 0 )) || die "看不懂：${REST[*]}。型号从高到低：${LADDER}，例如 tools/gpu up G4 L4"
+  up_with "${GPUS}" "${ROUNDS}"
+}
+
+# 打包工作区（含 data/raw，不含 runs/）；--with 指定的 runs/ 下的文件或文件夹另外追加进去
+bundle() {
+  local dir p
+  dir="$(mktemp -d)"
+  (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -cf "${dir}/bundle.tar" --exclude ./.venv \
+    --exclude ./.git --exclude ./runs --exclude '*/__pycache__' --exclude .DS_Store .)
+  for p in ${1+"$@"}; do
+    p="${p#./}"; p="${p%/}"
+    if [[ "${p}" != runs/* || ! -e "${ROOT}/${p}" ]]; then
+      die "--with 只能带 runs/ 下面已经有的文件或文件夹：${p}"
+    fi
+    (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -rf "${dir}/bundle.tar" --exclude .DS_Store "./${p}")
+  done
+  gzip -q "${dir}/bundle.tar"
+  echo "${dir}/bundle.tar.gz"
+}
+
+# 后台跑：VM 上一出现新的检查点快照（gpu_job.py 打的）就拉回 Mac
+sync_loop() {
+  local name="$1" seen=0 k listing
+  while sleep "${POLL}"; do
+    listing="$("${COLAB}" ls -s "${S}" /content 2>/dev/null)" || continue
+    k="$(sed -n "s/^sync-${name}-\([0-9]*\)\.tgz\$/\1/p" <<<"${listing}" | sort -n | tail -n 1)"
+    if [[ -z "${k}" ]] || (( k <= seen )); then continue; fi
+    if "${COLAB}" download -s "${S}" "/content/sync-${name}-${k}.tgz" "${ROOT}/runs/.sync.tgz" >/dev/null 2>&1 \
+      && tar -xzf "${ROOT}/runs/.sync.tgz" -C "${ROOT}" 2>/dev/null; then
+      seen="${k}"
+      date +%H:%M >"${STATE}/synced"
+      echo "[同步 $(date +%H:%M)] VM 上的检查点和日志已拉回 runs/" >&2
+    fi
+    rm -f "${ROOT}/runs/.sync.tgz"
+  done
+}
+
+stop_sync() {
+  if [[ -n "${SYNC_PID:-}" ]]; then
+    kill "${SYNC_PID}" 2>/dev/null || true
+    wait "${SYNC_PID}" 2>/dev/null || true
+    SYNC_PID=""
+  fi
+}
+
+# 这次 run 在 VM 上开始了吗（有没有它的日志）
+started() {
+  local listing
+  listing="$("${COLAB}" ls -s "${S}" /content/lexis/runs 2>/dev/null)" || return 1
+  grep -qx "$1.log" <<<"${listing}"
+}
+
+# 取回某次 run 的结果；还没跑完就显示日志末尾
+fetch() {
+  local name="$1" listing
+  listing="$("${COLAB}" ls -s "${S}" /content)"
+  if ! grep -qx "out-${name}.tgz" <<<"${listing}"; then
+    started "${name}" || { echo "上一次 run（${name}）没有在 VM 上开始过，没有结果可取。"; return 0; }
+    "${COLAB}" download -s "${S}" "/content/lexis/runs/${name}.log" "${ROOT}/runs/${name}.log" \
+      >/dev/null 2>&1 || true
+    echo "还在跑。日志末尾："
+    tail -n 5 "${ROOT}/runs/${name}.log" 2>/dev/null || true
+    echo "过一会儿再 tools/gpu pull"
+    return 1
+  fi
+  "${COLAB}" download -s "${S}" "/content/out-${name}.tgz" "${ROOT}/runs/.out.tgz" >/dev/null
+  tar -xzf "${ROOT}/runs/.out.tgz" -C "${ROOT}" && rm -f "${ROOT}/runs/.out.tgz"
+  JOB_RC="$(tr -d '[:space:]' <"${ROOT}/runs/${name}.exit")"
+  echo "结果已取回：runs/${name}.log（任务退出码 ${JOB_RC}）"
+}
+
+cmd_run() {
+  need_colab
+  local withs=()
+  while [[ "${1:-}" == --with ]]; do
+    [[ -n "${2:-}" ]] || die "--with 后面要跟 runs/ 下的路径"
+    withs+=("$2"); shift 2
+  done
+  (( $# )) || die "用法：tools/gpu run [--with runs/xx] 命令…   例如 tools/gpu run python tools/gpu_bench.py"
+  if ! alive; then
+    if [[ -f "${STATE}/up" ]]; then
+      echo "上次租的卡已经不在了（闲置太久被回收，或到了最长时长）。VM 上没拉回来的文件也跟着没了。"
+      rm -f "${STATE}/up"
+    fi
+    echo "先抢一张（L4，抢不到回落 T4）。"
+    grab "L4 T4" 20
+    spec
+  fi
+  local name bundle_path err
+  name="$(date +%m%d-%H%M%S)"
+  mkdir -p "${STATE}"
+  echo "${name}" >"${STATE}/last"
+  rm -f "${STATE}/synced"
+  bundle_path="$(bundle ${withs[@]+"${withs[@]}"})"
+  "${COLAB}" upload -s "${S}" "${bundle_path}" /content/bundle.tgz >/dev/null
+  rm -rf "$(dirname "${bundle_path}")"
+  echo "── 在 Colab 上运行（日志 runs/${name}.log；检查点每 $((SYNC_EVERY / 60)) 分钟同步回 Mac）──"
+  trap stop_sync EXIT
+  # Ctrl-C 只会断开本地连接，VM 上的任务照样在跑、照样计费：说清楚
+  trap 'stop_sync; echo >&2; echo "已断开本地连接，但 VM 上的任务还在跑、还在计费。看进度/取结果：tools/gpu pull；要停：tools/gpu down" >&2; exit 130' INT
+  sync_loop "${name}" &
+  SYNC_PID=$!
+  # --timeout 0：训练时长时间没有输出也不算失败。Colab 命令行自己的报错堆栈存进 err，只在出事时摘一行
+  err="$(mktemp)"
+  if ! "${COLAB}" exec -s "${S}" --timeout 0 -f "${ROOT}/tools/gpu_job.py" \
+    --env "LEXIS_NAME=${name}" --env "LEXIS_CMD=$(printf '%q ' "$@")" \
+    --env "LEXIS_SYNC_EVERY=${SYNC_EVERY}" 2>"${err}"; then
+    stop_sync
+    echo "（$(tail -n 1 "${err}" | cut -c1-80)）" >&2
+    rm -f "${err}"
+    if started "${name}"; then
+      echo "连接断了。你的套餐没有后台执行，这台 VM 可能很快会被回收。" >&2
+      if [[ -f "${STATE}/synced" ]]; then
+        echo "  最近一次同步在 $(cat "${STATE}/synced")，检查点在 Mac 的 runs/ 里。" >&2
+      else
+        echo "  还没来得及同步过检查点。" >&2
+      fi
+      die "  VM 还在：tools/gpu pull 看进度、取结果；VM 没了：tools/gpu run --with runs/<任务目录> … 续训。"
+    fi
+    die "任务还没开始连接就断了，什么都没跑。卡还租着，直接再 tools/gpu run 一次就行。"
+  fi
+  stop_sync
+  trap - INT
+  if [[ -s "${err}" ]]; then cat "${err}" >&2; fi
+  rm -f "${err}"
+  echo "──"
+  fetch "${name}"
+  [[ -n "${ONCE:-}" ]] || echo "卡还租着（已开 $(minutes_up) 分钟）。接着用：tools/gpu run …；不用了：tools/gpu down"
+  return "${JOB_RC}"   # 和在本地跑一样：任务失败，这条命令也算失败
+}
+
+cmd_pull() {
+  need_colab
+  [[ -f "${STATE}/last" ]] || die "本地没有 run 的记录。"
+  alive || die "lexis 已经不在了（被还掉或被 Colab 回收），没跑完的结果拿不回来了。"
+  fetch "$(cat "${STATE}/last")" || return 0
+}
+
+cmd_down() {
+  need_colab
+  if alive; then
+    "${COLAB}" stop -s "${S}" >/dev/null
+    echo "已还卡（用了 $(minutes_up) 分钟）。"
+  else
+    echo "没有租着的卡。"
+  fi
+  rm -f "${STATE}/up"
+}
+
+cmd_status() {
+  need_colab
+  if alive; then
+    "${COLAB}" status -s "${S}"
+    echo "已开 $(minutes_up) 分钟"
+  else
+    echo "没有租着的卡。"
+  fi
+  "${COLAB}" usage || true
+}
+
+cmd_shell() {
+  need_colab
+  alive || die "没有租着的卡：先 tools/gpu up"
+  ensure_key
+  local probe
+  if probe="$("${COLAB}" ssh -s "${S}" -i "${KEY}" -- true 2>&1)"; then
+    echo "代码在 /content/lexis；输入 exit 退出（卡还租着）。在 VM 上改的文件，down 之后就没了。"
+    exec "${COLAB}" ssh -s "${S}" -i "${KEY}"
+  fi
+  # ssh 被拒时（例如 403），退回到和 run 同一条通道的 Python 交互环境
+  echo "ssh 连不上（$(tail -n 1 <<<"${probe}" | cut -c1-90)）"
+  echo "改用 Colab 的 Python 交互环境：行首加 ! 就能跑 shell 命令，例如 !nvidia-smi、!ls /content/lexis"
+  echo "Ctrl-D 退出（卡还租着）。"
+  exec "${COLAB}" repl -s "${S}"
+}
+
+cmd_once() {
+  need_colab
+  parse_gpu_opts ${1+"$@"}
+  (( ${#REST[@]} )) || die "用法：tools/gpu once [型号 [最低]] [--with runs/xx] 命令…   例如 tools/gpu once G4 L4 python …"
+  local rc=0
+  ONCE=1
+  up_with "${GPUS}" "${ROUNDS}"
+  cmd_run "${REST[@]}" || rc=$?
+  cmd_down
+  return "${rc}"
+}
+
+SSH_BEGIN="# >>> lexis colab (tools/gpu vscode) >>>"
+SSH_END="# <<< lexis colab <<<"
+
+cmd_vscode() {
+  ensure_key
+  local cfg="${HOME}/.ssh/config"
+  touch "${cfg}" && chmod 600 "${cfg}"
+  if grep -qF "${SSH_BEGIN}" "${cfg}"; then
+    # shellcheck disable=SC2088  # 提示文字里的 ~ 本来就不需要展开
+    echo "~/.ssh/config 里已经有 colab-lexis 了。"
+  else
+    cat >>"${cfg}" <<EOF
+
+${SSH_BEGIN}
+Host colab-lexis
+  HostName colab-runtime
+  User root
+  ProxyCommand "${SELF}" proxy
+  IdentityFile ${KEY}
+  IdentitiesOnly yes
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  LogLevel ERROR
+${SSH_END}
+EOF
+    echo "已在 ~/.ssh/config 末尾加上 colab-lexis。"
+  fi
+  cat <<'EOF'
+在 VS Code 里：
+  1. 装扩展 Remote - SSH（ms-vscode-remote.remote-ssh）
+  2. 先在终端 tools/gpu up 租好卡
+  3. 命令面板（Cmd+Shift+P）→ Remote-SSH: Connect to Host… → colab-lexis
+  4. 第一次连会在 VM 上装 VS Code 服务端，约 1 分钟；然后打开文件夹 /content/lexis
+     （先 tools/gpu run 过一次，代码才在那里）
+VM 上改的文件 down 之后就没了：正式代码在 Mac 上改，run 时会同步过去。
+EOF
+}
+
+# 给 ssh 当 ProxyCommand 用（tools/gpu vscode 配好的）。stdout 必须只走 ssh 数据，提示一律写 stderr。
+# lexis 不在时拒绝连接——不然 colab 会为这次连接自动新开一台 VM，悄悄计费。
+cmd_proxy() {
+  need_colab
+  alive || die "[tools/gpu] 没有租着的卡，先在终端 tools/gpu up"
+  exec "${COLAB}" ssh --proxy-mode -s "${S}" -i "${KEY}"
+}
+
+cmd_selftest() {
+  local results="" rc
+  step() {
+    local label="$1"; shift
+    echo; echo "════ ${label}"
+    set +e; ( "$@" ); rc=$?; set -e
+    if (( rc == 0 )); then results="${results}  ✓ ${label}\n"; else results="${results}  ✗ ${label}（退出码 ${rc}）\n"; fi
+  }
+  step "抢卡 up" cmd_up ${1+"$@"}
+  if alive; then
+    step "跑基准 run" cmd_run python tools/gpu_bench.py
+    step "取回 pull" cmd_pull
+    ensure_key
+    step "终端 ssh" "${COLAB}" ssh -s "${S}" -i "${KEY}" -- nvidia-smi -L
+    cmd_vscode >/dev/null
+    step "VS Code 用的连接（ssh colab-lexis）" ssh colab-lexis -- 'echo 连接正常; ls /content/lexis'
+    step "还卡 down" cmd_down
+  fi
+  echo; echo "════ 结果"; printf '%b' "${results}"
+}
+
+cmd="${1:-help}"
+if (( $# )); then shift; fi
+case "${cmd}" in
+  run|once|selftest)
+    # Mac：运行期间不让系统闲置睡眠，否则连接会断
+    if [[ "$(uname)" == Darwin && -z "${CAFFEINATED:-}" ]]; then
+      CAFFEINATED=1 exec caffeinate -is "${SELF}" "${cmd}" ${1+"$@"}
+    fi ;;
+esac
+case "${cmd}" in
+  up) cmd_up ${1+"$@"} ;;
+  run) cmd_run ${1+"$@"} ;;
+  pull) cmd_pull ;;
+  down) cmd_down ;;
+  status) cmd_status ;;
+  shell) cmd_shell ;;
+  once) cmd_once ${1+"$@"} ;;
+  vscode) cmd_vscode ;;
+  proxy) cmd_proxy ;;
+  selftest) cmd_selftest ${1+"$@"} ;;
+  *) sed -n '2,24p' "${SELF}" ;;
+esac

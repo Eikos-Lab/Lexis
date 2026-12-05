@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# 语料文本不入库：data/ 下只提交 plays.csv
+data/*
+!data/plays.csv
+*.zip
+
+# 运行输出（Colab 取回的结果也在这里）
+runs/
