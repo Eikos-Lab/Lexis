@@ -1,0 +1,195 @@
+# Lexis Source Use and Extension License 1.0
+
+Copyright (c) 2026 Eikos Lab and the respective Lexis contributors.
+All rights reserved.
+
+## 1. Scope and acceptance
+
+This source-available, proprietary license covers the original Lexis source
+code, scripts, documentation, and other original project materials distributed
+with this file. It also covers any model weights, checkpoints, tokenizers, or
+adapters that the project expressly distributes under this license. These are the
+"Licensed Materials." Materials marked with separate terms follow those
+terms. Section 6 addresses third-party materials.
+
+The "Licensor" is the rights holder for each part of the Licensed Materials,
+or a party authorized to license it on that holder's behalf. "You" means the
+individual or organization exercising these permissions. By exercising a
+permission granted here, you accept these terms to the extent permitted by
+applicable law.
+
+## 2. Reading, running, and reproducing experiments
+
+The Licensor grants you a non-exclusive, non-transferable, non-sublicensable
+license to obtain the Licensed Materials from the official repository at
+https://github.com/Eikos-Lab/Lexis or another channel the Licensor designates.
+You may read the source, build, install, and run the unmodified software, and
+keep reasonable working and backup copies on computers or cloud accounts
+under your control. Keep the copyright and license notices with those copies.
+
+These permissions cover personal use, teaching, research, creative work,
+professional work, and internal business use. You may write your own scripts
+and configuration files, choose datasets and hyperparameters, and use the
+supplied tools to train, fine-tune, generate text, or evaluate a model.
+You may provide finished work, such as an analysis or report, to a paying
+client. Providing the client with access to operate Lexis requires the
+permission described in Section 3.
+
+You may exercise the rights granted by GitHub's terms for public repositories,
+including viewing and forking on GitHub. You may also make and submit changes
+for consideration in the official Lexis repository. Other modifications to
+the Licensed Materials require prior written permission, apart from the
+builds and model-training operations permitted above.
+
+## 3. Independent extensions, commercial integrations, and hosted services
+
+You may create, use, and distribute a non-commercial extension that works
+with Lexis through its documented interfaces or ordinary operating-system
+process interfaces. The extension must contain no part of the Licensed
+Materials. Direct users to the official distribution for their own copies.
+In its documentation or credits, a publicly distributed extension must
+identify Eikos Lab and describe the relationship accurately. For example,
+"Compatible with Lexis by Eikos Lab" is sufficient for an optional
+integration. Attribution must not imply endorsement.
+
+Prior written permission from the Licensor is required for each of the
+following activities.
+
+1. Redistributing, mirroring, selling, sublicensing, or bundling the Licensed
+   Materials, in source or compiled form, beyond the permissions in Section 2.
+2. Offering an extension or integration to third parties for a fee, as part
+   of a paid product or service, or otherwise commercially. This applies
+   even when users obtain Lexis separately. The same attribution rule applies
+   unless the written permission provides otherwise.
+3. Operating a hosted service that lets third parties use Lexis to train,
+   generate text, or evaluate models, including through an API or web
+   interface. Both paid and free services require permission.
+
+Using internal automation for your own permitted work falls under Section 2.
+A non-commercial extension may be used to produce commercial work.
+
+## 4. Generated text, research results, and model artifacts
+
+You may use, edit, publish, distribute, license, and sell text generated in
+a permitted run and your own results, including metrics, plots, and reports.
+The Licensor claims no rights in those outputs merely because you used Lexis
+and requires no fee, royalty, or attribution for them. Scholarly citation
+may follow the usual conventions of your field. If an output reproduces
+part of the Licensed Materials, Section 3 governs redistribution of that
+part. If it reproduces a passage from a translation or other protected
+work, the rights in that passage still apply.
+
+You may also use and share weights or tokenizers you train from scratch,
+and adapters you train, on terms you choose to the extent you hold the
+necessary rights. This applies when the training is permitted and the
+artifact contains no Licensed Materials. For example, a LoRA adapter you
+train for a third-party base model remains subject to any applicable terms
+of that model and its training data. Distributing supplied Lexis weights,
+including in a fine-tuned or merged checkpoint incorporating those weights,
+requires prior written permission under Section 3.
+
+## 5. Research and protection of the implementation
+
+You may inspect the published code, reproduce experiments, compare models,
+test for memorization, and publish methods, measurements, and criticism.
+You may independently implement published algorithms and use public facts,
+ideas, and scientific methods. The Licensor reserves its rights in the
+particular code, documentation, and model artifacts that it distributes.
+
+Except as permitted here or by prior written permission, you must not copy
+the implementation into another product, remove proprietary notices,
+circumvent access controls, or reverse engineer a distributed artifact to
+recover non-public implementation details or parameters. You must not carry
+out systematic model extraction, behavioral cloning, or distillation aimed
+at reproducing a supplied Lexis model from its responses. Ordinary training
+with permitted inputs and the research described above remain permitted.
+All restrictions are subject to rights that applicable law makes
+non-waivable, including applicable interoperability and security research
+exceptions.
+
+## 6. Ownership and third-party materials
+
+Each rights holder retains ownership of its contributions. This license
+grants only the permissions stated here. You may use the project name for
+accurate identification and attribution. No broader trademark or patent
+license is granted.
+
+Section 2 permits you to run tools/fetch_corpus.py. Rights in the plays
+it retrieves are determined separately. A reference or checksum in
+data/plays.csv grants no rights in the underlying play, translation, or
+digital edition.
+
+Third-party materials, including the Shakespeare texts and translations,
+external XML editions, historical illustrations, software dependencies, and
+third-party base models, are governed by their own terms and applicable law.
+Public-domain material remains available under the law that applies to it.
+
+## 7. Versions and termination
+
+The license supplied with the revision or release you lawfully obtain
+governs that copy. Later changes to the license do not retroactively change
+permissions already granted. The Licensor may use different terms for
+future releases and has no obligation to maintain a release or interface.
+
+This license terminates automatically if you materially breach it. You must
+then stop using the affected Licensed Materials and delete copies under your
+control, except copies you have an independent right to keep. Termination
+does not retract rights already validly exercised in outputs or terminate
+the independent rights of other users who comply. Ownership, third-party
+rights, restrictions on misuse, attribution for existing extensions, and
+the warranty and liability provisions survive to the extent applicable.
+
+## 8. Warranty and liability
+
+To the fullest extent permitted by applicable law, the Licensed Materials
+are provided "as is" and "as available." The Licensor disclaims all express,
+implied, and statutory warranties, including merchantability, fitness for a
+particular purpose, title, non-infringement, accuracy, and availability.
+
+To the fullest extent permitted by applicable law, the Licensor is not
+liable for indirect, incidental, special, exemplary, consequential, or
+punitive damages, or for loss of data, revenue, profits, business, or
+goodwill, arising from the Licensed Materials or this license. The
+Licensor's total liability for all such claims is limited to the greater of
+USD 10 or the amount you paid the Licensor for the Licensed Materials in
+the twelve months preceding the event giving rise to the claim. These
+limits apply only to liability that the law permits the parties to limit.
+
+## 9. Additional permissions and general terms
+
+Permission requests may be directed to Eikos Lab through the official
+repository at https://github.com/Eikos-Lab/Lexis/issues. Permission must be
+expressly granted in writing by the relevant Licensor or its authorized
+representative before the activity begins. Electronic correspondence is
+sufficient. Permission for one activity covers only the scope stated.
+
+These are the complete standard terms for the revision or release. You may
+assign this license only with the Licensor's prior written permission.
+A waiver must be express and in writing. If a provision is unenforceable,
+the remaining provisions continue to apply to the extent permitted by law.
+
+---
+
+## 非约束性中文摘要
+
+Lexis 采用源代码可见的专有许可证。你可以阅读、构建和运行官方代码，在自己
+控制的设备或云账户上训练、微调和评测模型，复现实验，发表结果，也可以向客户
+交付收费报告。你可以在 GitHub 上 fork 仓库，修改代码并向官方仓库提交改动。
+其他源码修改须事先取得书面许可。
+
+你可以通过公开接口独立开发和分发非商业扩展。公开分发时须在文档或致谢中
+如实说明扩展如何使用或兼容 Eikos Lab 的 Lexis，并引导用户从官方渠道取得
+Lexis。对外提供商业集成、捆绑或再分发项目材料，以及向第三方开放训练、生成
+或评测服务，均须事先取得书面许可。免费开放的 API 也属于托管服务。
+
+合规运行生成的文本和你自己的图表、指标、报告可以发表或商用，Lexis 不要求
+署名或分成。生成文本如果复现了受保护的译文，原译文的权利仍然适用。对于
+自行从零训练的权重、分词器或另行训练的适配器，只要其中未包含本许可下的项目
+材料，你就可以在自己拥有相应权利的范围内发布。微调或合并后的检查点若包含
+按本许可证发布的 Lexis 权重，分发前须取得书面许可。
+
+剧本、译文、外部 XML 版本、历史插图、依赖库及第三方基础模型各依其自身条款
+和适用法律使用。你可以研究模型是否背诵原文、比较模型并发表批评。以复制
+所提供的 Lexis 模型为目的进行系统性提取、克隆或蒸馏，须事先取得书面许可。
+
+每个版本适用取得时随附的许可证。中文摘要供阅读参考，以英文正式条款为准。
