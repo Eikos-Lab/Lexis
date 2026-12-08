@@ -64,7 +64,7 @@ lines = [
         f"算力   fp32 {tflops(torch.float32):.1f} TFLOP/s，"
         f"{str(half).removeprefix('torch.')} {tflops(half):.1f} TFLOP/s"
     ),
-    f"语料   随代码包上来了 {len(list(Path('data/raw').glob('*.xml')))} 个 XML",
+    f"语料   随代码包上来了 {len(list(Path('data/clean').glob('*.txt')))} 部清洗后的剧本",
 ]
 print("\n".join(lines))
 Path("runs").mkdir(exist_ok=True)

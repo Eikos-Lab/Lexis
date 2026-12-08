@@ -185,12 +185,15 @@ cmd_up() {
   up_with "${GPUS}" "${ROUNDS}"
 }
 
-# 打包工作区（含 data/raw，不含 runs/）；--with 指定的 runs/ 下的文件或文件夹另外追加进去
+# 打包工作区（data/ 里只带清洗后的 data/clean，不含 runs/）；--with 指定的 runs/ 下的文件或文件夹另外追加进去
 bundle() {
   local dir p
   dir="$(mktemp -d)"
   (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -cf "${dir}/bundle.tar" --exclude ./.venv \
-    --exclude ./.git --exclude ./runs --exclude '*/__pycache__' --exclude .DS_Store .)
+    --exclude ./.git --exclude ./runs --exclude ./data --exclude '*/__pycache__' --exclude .DS_Store .)
+  if [[ -d "${ROOT}/data/clean" ]]; then
+    (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -rf "${dir}/bundle.tar" --exclude .DS_Store ./data/clean)
+  fi
   for p in ${1+"$@"}; do
     p="${p#./}"; p="${p%/}"
     if [[ "${p}" != runs/* || ! -e "${ROOT}/${p}" ]]; then
