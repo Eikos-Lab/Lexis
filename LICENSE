@@ -114,13 +114,14 @@ grants only the permissions stated here. You may use the project name for
 accurate identification and attribution. No broader trademark or patent
 license is granted.
 
-Section 2 permits you to run tools/fetch_corpus.py. Rights in the plays
-it retrieves are determined separately. A reference or checksum in
-data/plays.csv grants no rights in the underlying play, translation, or
-digital edition.
+Section 2 permits you to run tools/clean_corpus.py and tools/check_corpus.py.
+Rights in the edition they read and in the texts they produce are
+determined separately. A reference, checksum, or excerpt in corpus/plays.csv,
+corpus/fixes.tsv, or corpus/CLEANING.md grants no rights in the underlying
+play, translation, or digital edition.
 
 Third-party materials, including the Shakespeare texts and translations,
-external XML editions, historical illustrations, software dependencies, and
+digital editions, historical illustrations, software dependencies, and
 third-party base models, are governed by their own terms and applicable law.
 Public-domain material remains available under the law that applies to it.
 
@@ -188,7 +189,7 @@ Lexis。对外提供商业集成、捆绑或再分发项目材料，以及向第
 材料，你就可以在自己拥有相应权利的范围内发布。微调或合并后的检查点若包含
 按本许可证发布的 Lexis 权重，分发前须取得书面许可。
 
-剧本、译文、外部 XML 版本、历史插图、依赖库及第三方基础模型各依其自身条款
+剧本、译文、电子书版本、历史插图、依赖库及第三方基础模型各依其自身条款
 和适用法律使用。你可以研究模型是否背诵原文、比较模型并发表批评。以复制
 所提供的 Lexis 模型为目的进行系统性提取、克隆或蒸馏，须事先取得书面许可。
 
