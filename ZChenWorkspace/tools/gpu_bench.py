@@ -1,6 +1,6 @@
 """看看抢到的机器：显卡、显存、CPU、内存、硬盘，再测一下矩阵乘的速度。
 
-    tools/gpu run python tools/gpu_bench.py
+    ZChenWorkspace/tools/gpu run python ZChenWorkspace/tools/gpu_bench.py
 
 结果打印在终端里，同时写进 runs/bench.txt 带回 Mac。
 """

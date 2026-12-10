@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # 租 Colab 的 GPU 来用。全程只有一台叫 lexis 的 VM：抢到后一直留着，直到 down。
 #
-#   tools/gpu up                    抢一张卡留着：先 L4，抢不到回落 T4
-#   tools/gpu up G4                 先抢 G4，抢不到依次回落 A100 → L4 → T4
-#   tools/gpu up G4 L4              先抢 G4，最低接受 L4（G4 → A100 → L4）
-#   tools/gpu up A100 A100          只要 A100，不回落
-#   tools/gpu run 命令...            同步最新代码 → 在那张卡上跑 → 结果拉回 runs/；可以反复 run
+#   ZChenWorkspace/tools/gpu up                    抢一张卡留着：先 L4，抢不到回落 T4
+#   ZChenWorkspace/tools/gpu up G4                 先抢 G4，抢不到依次回落 A100 → L4 → T4
+#   ZChenWorkspace/tools/gpu up G4 L4              先抢 G4，最低接受 L4（G4 → A100 → L4）
+#   ZChenWorkspace/tools/gpu up A100 A100          只要 A100，不回落
+#   ZChenWorkspace/tools/gpu run 命令...            同步最新代码 → 在那张卡上跑 → 结果拉回 runs/；可以反复 run
 #                                   跑的过程中每 10 分钟把 VM 上新写的检查点、日志同步回 Mac 的 runs/
-#   tools/gpu run --with runs/xx 命令...   续训：把 Mac 上 runs/xx 一起带上新 VM
-#   tools/gpu shell                 进那台机器的终端（代码在 /content/lexis）
-#   tools/gpu status                租着什么卡、开了多久、compute units 余额
-#   tools/gpu pull                  连接断了之后：看进度；跑完了就把结果取回来
-#   tools/gpu down                  还卡
-#   tools/gpu once [型号 [最低]] [--with runs/xx] 命令...  夜场：抢卡 + 跑 + 取回 + 还卡
-#   tools/gpu vscode                配好 VS Code 远程连接（只需一次），之后在 VS Code 里连 colab-lexis
-#   tools/gpu selftest              真机自检：抢卡、跑基准、ssh、VS Code 用的连接、还卡
+#   ZChenWorkspace/tools/gpu run --with runs/xx 命令...   续训：把 Mac 上 runs/xx 一起带上新 VM
+#   ZChenWorkspace/tools/gpu shell                 进那台机器的终端（代码在 /content/lexis）
+#   ZChenWorkspace/tools/gpu status                租着什么卡、开了多久、compute units 余额
+#   ZChenWorkspace/tools/gpu pull                  连接断了之后：看进度；跑完了就把结果取回来
+#   ZChenWorkspace/tools/gpu down                  还卡
+#   ZChenWorkspace/tools/gpu once [型号 [最低]] [--with runs/xx] 命令...  夜场：抢卡 + 跑 + 取回 + 还卡
+#   ZChenWorkspace/tools/gpu vscode                配好 VS Code 远程连接（只需一次），之后在 VS Code 里连 colab-lexis
+#   ZChenWorkspace/tools/gpu selftest              真机自检：抢卡、跑基准、ssh、VS Code 用的连接、还卡
 #
 # 型号从高到低：H100 > G4 > A100 > L4 > T4（大致按算力和每小时消耗排）。
 # 抢卡：每轮从你要的型号开始往下各申请一次，第一张成功的就用。没资格（400）的划掉；
@@ -27,8 +27,9 @@
 # 可能为空的参数列表写成 ${1+"$@"}，不用关联数组。
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SELF="${ROOT}/tools/gpu"
+TOOLS="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "${TOOLS}/../.." && pwd)"
+SELF="${TOOLS}/gpu"
 S="lexis"
 STATE="${ROOT}/runs/.gpu"                 # 本地记录：租卡时间、卡型、上一次 run 的名字
 KEY="${HOME}/.ssh/colab_lexis_ed25519"    # 专用密钥，只用来连 Colab 的 VM
@@ -125,7 +126,7 @@ grab() {
       fi
     done
     gpus="${left}"
-    [[ -n "${gpus}" ]] || die "这些型号你的账号都没有资格。换低一点的，例如 tools/gpu up L4"
+    [[ -n "${gpus}" ]] || die "这些型号你的账号都没有资格。换低一点的，例如 ZChenWorkspace/tools/gpu up L4"
     if (( round < rounds )); then
       if (( wait < 300 )); then wait=$((wait + 60)); fi
       echo "  这一轮没抢到，$((wait / 60)) 分钟后再试（Ctrl-C 放弃）"
@@ -175,13 +176,13 @@ up_with() {
   fi
   grab "$1" "$2"
   spec
-  [[ -n "${ONCE:-}" ]] || echo "用法：tools/gpu run 命令…    不用了：tools/gpu down"
+  [[ -n "${ONCE:-}" ]] || echo "用法：ZChenWorkspace/tools/gpu run 命令…    不用了：ZChenWorkspace/tools/gpu down"
 }
 
 cmd_up() {
   need_colab
   parse_gpu_opts ${1+"$@"}
-  (( ${#REST[@]} == 0 )) || die "看不懂：${REST[*]}。型号从高到低：${LADDER}，例如 tools/gpu up G4 L4"
+  (( ${#REST[@]} == 0 )) || die "看不懂：${REST[*]}。型号从高到低：${LADDER}，例如 ZChenWorkspace/tools/gpu up G4 L4"
   up_with "${GPUS}" "${ROUNDS}"
 }
 
@@ -189,8 +190,9 @@ cmd_up() {
 bundle() {
   local dir p
   dir="$(mktemp -d)"
-  (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -cf "${dir}/bundle.tar" --exclude ./.venv \
-    --exclude ./.git --exclude ./runs --exclude ./data --exclude '*/__pycache__' --exclude .DS_Store .)
+  (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -cf "${dir}/bundle.tar" \
+    --exclude .venv --exclude .git --exclude runs --exclude data --exclude __pycache__ --exclude .DS_Store \
+    ./ZChenWorkspace ./pyproject.toml ./uv.lock ./.python-version ./.gitignore ./LICENSE ./README.md ./assets)
   if [[ -d "${ROOT}/data/clean" ]]; then
     (cd "${ROOT}" && COPYFILE_DISABLE=1 tar -rf "${dir}/bundle.tar" --exclude .DS_Store ./data/clean)
   fi
@@ -247,7 +249,7 @@ fetch() {
       >/dev/null 2>&1 || true
     echo "还在跑。日志末尾："
     tail -n 5 "${ROOT}/runs/${name}.log" 2>/dev/null || true
-    echo "过一会儿再 tools/gpu pull"
+    echo "过一会儿再 ZChenWorkspace/tools/gpu pull"
     return 1
   fi
   "${COLAB}" download -s "${S}" "/content/out-${name}.tgz" "${ROOT}/runs/.out.tgz" >/dev/null
@@ -263,7 +265,7 @@ cmd_run() {
     [[ -n "${2:-}" ]] || die "--with 后面要跟 runs/ 下的路径"
     withs+=("$2"); shift 2
   done
-  (( $# )) || die "用法：tools/gpu run [--with runs/xx] 命令…   例如 tools/gpu run python tools/gpu_bench.py"
+  (( $# )) || die "用法：ZChenWorkspace/tools/gpu run [--with runs/xx] 命令…   例如 ZChenWorkspace/tools/gpu run python ZChenWorkspace/tools/gpu_bench.py"
   if ! alive; then
     if [[ -f "${STATE}/up" ]]; then
       echo "上次租的卡已经不在了（闲置太久被回收，或到了最长时长）。VM 上没拉回来的文件也跟着没了。"
@@ -284,12 +286,12 @@ cmd_run() {
   echo "── 在 Colab 上运行（日志 runs/${name}.log；检查点每 $((SYNC_EVERY / 60)) 分钟同步回 Mac）──"
   trap stop_sync EXIT
   # Ctrl-C 只会断开本地连接，VM 上的任务照样在跑、照样计费：说清楚
-  trap 'stop_sync; echo >&2; echo "已断开本地连接，但 VM 上的任务还在跑、还在计费。看进度/取结果：tools/gpu pull；要停：tools/gpu down" >&2; exit 130' INT
+  trap 'stop_sync; echo >&2; echo "已断开本地连接，但 VM 上的任务还在跑、还在计费。看进度/取结果：ZChenWorkspace/tools/gpu pull；要停：ZChenWorkspace/tools/gpu down" >&2; exit 130' INT
   sync_loop "${name}" &
   SYNC_PID=$!
   # --timeout 0：训练时长时间没有输出也不算失败。Colab 命令行自己的报错堆栈存进 err，只在出事时摘一行
   err="$(mktemp)"
-  if ! "${COLAB}" exec -s "${S}" --timeout 0 -f "${ROOT}/tools/gpu_job.py" \
+  if ! "${COLAB}" exec -s "${S}" --timeout 0 -f "${TOOLS}/gpu_job.py" \
     --env "LEXIS_NAME=${name}" --env "LEXIS_CMD=$(printf '%q ' "$@")" \
     --env "LEXIS_SYNC_EVERY=${SYNC_EVERY}" 2>"${err}"; then
     stop_sync
@@ -302,9 +304,9 @@ cmd_run() {
       else
         echo "  还没来得及同步过检查点。" >&2
       fi
-      die "  VM 还在：tools/gpu pull 看进度、取结果；VM 没了：tools/gpu run --with runs/<任务目录> … 续训。"
+      die "  VM 还在：ZChenWorkspace/tools/gpu pull 看进度、取结果；VM 没了：ZChenWorkspace/tools/gpu run --with runs/<任务目录> … 续训。"
     fi
-    die "任务还没开始连接就断了，什么都没跑。卡还租着，直接再 tools/gpu run 一次就行。"
+    die "任务还没开始连接就断了，什么都没跑。卡还租着，直接再 ZChenWorkspace/tools/gpu run 一次就行。"
   fi
   stop_sync
   trap - INT
@@ -312,7 +314,7 @@ cmd_run() {
   rm -f "${err}"
   echo "──"
   fetch "${name}"
-  [[ -n "${ONCE:-}" ]] || echo "卡还租着（已开 $(minutes_up) 分钟）。接着用：tools/gpu run …；不用了：tools/gpu down"
+  [[ -n "${ONCE:-}" ]] || echo "卡还租着（已开 $(minutes_up) 分钟）。接着用：ZChenWorkspace/tools/gpu run …；不用了：ZChenWorkspace/tools/gpu down"
   return "${JOB_RC}"   # 和在本地跑一样：任务失败，这条命令也算失败
 }
 
@@ -347,7 +349,7 @@ cmd_status() {
 
 cmd_shell() {
   need_colab
-  alive || die "没有租着的卡：先 tools/gpu up"
+  alive || die "没有租着的卡：先 ZChenWorkspace/tools/gpu up"
   ensure_key
   local probe
   if probe="$("${COLAB}" ssh -s "${S}" -i "${KEY}" -- true 2>&1)"; then
@@ -364,7 +366,7 @@ cmd_shell() {
 cmd_once() {
   need_colab
   parse_gpu_opts ${1+"$@"}
-  (( ${#REST[@]} )) || die "用法：tools/gpu once [型号 [最低]] [--with runs/xx] 命令…   例如 tools/gpu once G4 L4 python …"
+  (( ${#REST[@]} )) || die "用法：ZChenWorkspace/tools/gpu once [型号 [最低]] [--with runs/xx] 命令…   例如 ZChenWorkspace/tools/gpu once G4 L4 python …"
   local rc=0
   ONCE=1
   up_with "${GPUS}" "${ROUNDS}"
@@ -381,6 +383,26 @@ cmd_vscode() {
   local cfg="${HOME}/.ssh/config"
   touch "${cfg}" && chmod 600 "${cfg}"
   if grep -qF "${SSH_BEGIN}" "${cfg}"; then
+    # 旧配置保存的是重排前的绝对路径，只更新脚本生成的 ProxyCommand。
+    python3 - "${cfg}" "${SSH_BEGIN}" "${SSH_END}" "${SELF}" <<'PY'
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+config = Path(sys.argv[1]).resolve()
+begin, end, script = map(os.fsencode, sys.argv[2:])
+before, opening, rest = config.read_bytes().partition(begin + b"\n")
+block, closing, after = rest.partition(end)
+proxy = b'  ProxyCommand "' + script + b'" proxy'
+updated = re.sub(rb'(?m)^  ProxyCommand "[^"\n]+/tools/gpu" proxy$', lambda _: proxy, block, count=1)
+if opening and closing and updated != block:
+    with tempfile.NamedTemporaryFile(dir=config.parent, delete=False) as tmp:
+        tmp.write(before + opening + updated + closing + after)
+    os.replace(tmp.name, config)
+    print("已更新 colab-lexis 的脚本路径。")
+PY
     # shellcheck disable=SC2088  # 提示文字里的 ~ 本来就不需要展开
     echo "~/.ssh/config 里已经有 colab-lexis 了。"
   else
@@ -403,19 +425,19 @@ EOF
   cat <<'EOF'
 在 VS Code 里：
   1. 装扩展 Remote - SSH（ms-vscode-remote.remote-ssh）
-  2. 先在终端 tools/gpu up 租好卡
+  2. 先在终端 ZChenWorkspace/tools/gpu up 租好卡
   3. 命令面板（Cmd+Shift+P）→ Remote-SSH: Connect to Host… → colab-lexis
   4. 第一次连会在 VM 上装 VS Code 服务端，约 1 分钟；然后打开文件夹 /content/lexis
-     （先 tools/gpu run 过一次，代码才在那里）
+     （先 ZChenWorkspace/tools/gpu run 过一次，代码才在那里）
 VM 上改的文件 down 之后就没了：正式代码在 Mac 上改，run 时会同步过去。
 EOF
 }
 
-# 给 ssh 当 ProxyCommand 用（tools/gpu vscode 配好的）。stdout 必须只走 ssh 数据，提示一律写 stderr。
+# 给 ssh 当 ProxyCommand 用（ZChenWorkspace/tools/gpu vscode 配好的）。stdout 必须只走 ssh 数据，提示一律写 stderr。
 # lexis 不在时拒绝连接——不然 colab 会为这次连接自动新开一台 VM，悄悄计费。
 cmd_proxy() {
   need_colab
-  alive || die "[tools/gpu] 没有租着的卡，先在终端 tools/gpu up"
+  alive || die "[ZChenWorkspace/tools/gpu] 没有租着的卡，先在终端 ZChenWorkspace/tools/gpu up"
   exec "${COLAB}" ssh --proxy-mode -s "${S}" -i "${KEY}"
 }
 
@@ -429,7 +451,7 @@ cmd_selftest() {
   }
   step "抢卡 up" cmd_up ${1+"$@"}
   if alive; then
-    step "跑基准 run" cmd_run python tools/gpu_bench.py
+    step "跑基准 run" cmd_run python ZChenWorkspace/tools/gpu_bench.py
     step "取回 pull" cmd_pull
     ensure_key
     step "终端 ssh" "${COLAB}" ssh -s "${S}" -i "${KEY}" -- nvidia-smi -L

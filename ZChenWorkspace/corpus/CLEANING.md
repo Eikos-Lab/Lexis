@@ -4,11 +4,13 @@
 
 ## 用法
 
+以下命令和路径均以仓库根目录为起点。
+
 ```bash
-uv run tools/clean_corpus.py --scan   # 列出要处理的问题和建议的修补，不写文件
-uv run tools/clean_corpus.py          # 清洗：写 data/clean、data/extra、corpus/plays.csv
-uv run tools/check_corpus.py          # 校验，见文末
-uv run pytest                         # 黄金样例
+uv run ZChenWorkspace/tools/clean_corpus.py --scan   # 列出要处理的问题和建议的修补，不写文件
+uv run ZChenWorkspace/tools/clean_corpus.py          # 清洗：写 data/clean、data/extra、ZChenWorkspace/corpus/plays.csv
+uv run ZChenWorkspace/tools/check_corpus.py          # 校验，见文末
+uv run pytest                                        # 黄金样例
 ```
 
 清洗直接读 EPUB，不依赖解压出来的目录。扫描出的问题没在账本里处理掉之前，清洗会报错退出。
@@ -39,9 +41,9 @@ data/extra/译者自序.txt                参考用，不进训练
 data/extra/莎翁年谱.txt                参考用，不进训练
 data/extra/人物表/<剧名>.txt           各剧人物表，不进训练
 data/dist/lexis-corpus-<commit>.zip   发给同事的语料包
-corpus/plays.csv                     清单：file,title,chars,sha256（chars 含换行）
-corpus/fixes.tsv                     修补账本
-corpus/CLEANING.md                   本文件
+ZChenWorkspace/corpus/plays.csv       清单：file,title,chars,sha256（chars 含换行）
+ZChenWorkspace/corpus/fixes.tsv       修补账本
+ZChenWorkspace/corpus/CLEANING.md     本文件
 ```
 
 `data/` 下的东西都不入库。
@@ -108,7 +110,7 @@ corpus/CLEANING.md                   本文件
 
 ## 修补
 
-修补记在 `corpus/fixes.tsv` 里，转换前在内存里套用到 xhtml 上。解压出来的文件不动。
+修补记在 `ZChenWorkspace/corpus/fixes.tsv` 里，转换前在内存里套用到 xhtml 上。解压出来的文件不动。
 
 账本用 Tab 分隔，带表头，共四列：
 
@@ -160,14 +162,14 @@ corpus/CLEANING.md                   本文件
 
 ## 校验
 
-`tools/check_corpus.py` 和清洗脚本互不调用，读 EPUB、套修补、分剧都另写一遍。
+`ZChenWorkspace/tools/check_corpus.py` 和清洗脚本互不调用，读 EPUB、套修补、分剧都另写一遍。
 
 - 每个输出文件都按行文法重新解析一遍，解析不通的行都要处理。
 - 输出里不应出现 `<`、`>`、`&`、U+00A0、`•`、`[数字]`。
 - 每个说话人都在该剧的白名单里。
 - 计数对账：场标题、地点、`【` 舞台说明的行数与源文件一致，台词行数等于 `　` 的个数。
 - 字符守恒：逐个字符比较清洗前后的出现次数，差额必须都能由规则和修补解释（删注码、`•`→`·`、多人标签加的 `、`、修补删改的字、新加的剧名）；解释不了的就是 bug。
-- 23 个文件的 SHA-256 与 `corpus/plays.csv` 一致；同样的输入跑两遍，输出逐字节相同。
+- 23 个文件的 SHA-256 与 `ZChenWorkspace/corpus/plays.csv` 一致；同样的输入跑两遍，输出逐字节相同。
 
 当前结果：23,939 行（台词 19,769、续行 1,663、舞台说明 1,455、场和地点各 454、幕 121、剧名 23），1,058,356 个字符，4,259 种字符。
 

@@ -114,11 +114,12 @@ grants only the permissions stated here. You may use the project name for
 accurate identification and attribution. No broader trademark or patent
 license is granted.
 
-Section 2 permits you to run tools/clean_corpus.py and tools/check_corpus.py.
-Rights in the edition they read and in the texts they produce are
-determined separately. A reference, checksum, or excerpt in corpus/plays.csv,
-corpus/fixes.tsv, or corpus/CLEANING.md grants no rights in the underlying
-play, translation, or digital edition.
+Section 2 permits you to run ZChenWorkspace/tools/clean_corpus.py and
+ZChenWorkspace/tools/check_corpus.py. Rights in the edition they read and in
+the texts they produce are determined separately. A reference, checksum, or
+excerpt in ZChenWorkspace/corpus/plays.csv, ZChenWorkspace/corpus/fixes.tsv,
+or ZChenWorkspace/corpus/CLEANING.md grants no rights in the underlying play,
+translation, or digital edition.
 
 Third-party materials, including the Shakespeare texts and translations,
 digital editions, historical illustrations, software dependencies, and

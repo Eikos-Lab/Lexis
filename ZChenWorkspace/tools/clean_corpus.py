@@ -1,7 +1,7 @@
-"""清洗乙本 EPUB，得到 data/clean/ 下 23 部剧本的 txt。规格见 corpus/CLEANING.md。
+"""清洗乙本 EPUB，得到 data/clean/ 下 23 部剧本的 txt。规格见 ZChenWorkspace/corpus/CLEANING.md。
 
-    uv run tools/clean_corpus.py          # 清洗：写 data/clean、data/extra、corpus/plays.csv
-    uv run tools/clean_corpus.py --scan   # 只扫描，列出可疑之处和建议的修补，不写文件
+    uv run ZChenWorkspace/tools/clean_corpus.py          # 清洗：写 data/clean、data/extra、ZChenWorkspace/corpus/plays.csv
+    uv run ZChenWorkspace/tools/clean_corpus.py --scan   # 只扫描，列出可疑之处和建议的修补，不写文件
 
 直接读 EPUB 这个 zip，不依赖解压出来的目录。只用标准库。
 
@@ -23,11 +23,12 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+WORKSPACE = Path(__file__).resolve().parents[1]
+REPO = WORKSPACE.parent
 EPUB = REPO / "data" / "raw" / "莎士比亚悲剧喜剧全集（朱生豪译本）.epub"
 EPUB_SHA256 = "751dc9d5e2a24e2c25aeb4c74b329873716d8a7d2f529de32e29e7dc64ac4a35"
-FIXES = REPO / "corpus" / "fixes.tsv"
-MANIFEST = REPO / "corpus" / "plays.csv"
+FIXES = WORKSPACE / "corpus" / "fixes.tsv"
+MANIFEST = WORKSPACE / "corpus" / "plays.csv"
 CLEAN = REPO / "data" / "clean"
 EXTRA = REPO / "data" / "extra"
 

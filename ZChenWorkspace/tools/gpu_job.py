@@ -1,4 +1,4 @@
-"""在 Colab VM 的内核里运行，由 tools/gpu 通过 `colab exec -f` 发过去；不要在本地直接跑。
+"""在 Colab VM 的内核里运行，由 ZChenWorkspace/tools/gpu 通过 `colab exec -f` 发过去；不要在本地直接跑。
 
 把新代码包解到 /content/lexis（保留上次留下的 runs/ 和 cache/；--with 带来的文件也解进 runs/）
 → 运行 LEXIS_CMD，输出同时写进 runs/NAME.log → 写下退出码 runs/NAME.exit
@@ -60,7 +60,7 @@ def sync_loop(stop: threading.Event) -> None:
 stop = threading.Event()
 threading.Thread(target=sync_loop, args=(stop,), daemon=True).start()
 
-env = dict(os.environ, PYTHONPATH=str(W / "src"), PYTHONUNBUFFERED="1")
+env = dict(os.environ, PYTHONPATH=str(W / "ZChenWorkspace" / "src"), PYTHONUNBUFFERED="1")
 with open(W / "runs" / f"{name}.log", "w") as log:
     proc = subprocess.Popen(cmd, shell=True, executable="/bin/bash", cwd=W, env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip

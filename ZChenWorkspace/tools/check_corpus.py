@@ -1,6 +1,6 @@
-"""检查清洗结果。规格见 corpus/CLEANING.md 的“校验”一节。
+"""检查清洗结果。规格见 ZChenWorkspace/corpus/CLEANING.md 的“校验”一节。
 
-    uv run tools/check_corpus.py
+    uv run ZChenWorkspace/tools/check_corpus.py
 
 和 clean_corpus.py 互不调用：读 EPUB、套修补、分剧都在这里另写一遍，而且写得尽量笨。
 两份实现不太可能错在同一个地方，对得上才算数。只用标准库。
@@ -16,10 +16,11 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+WORKSPACE = Path(__file__).resolve().parents[1]
+REPO = WORKSPACE.parent
 EPUB = REPO / "data" / "raw" / "莎士比亚悲剧喜剧全集（朱生豪译本）.epub"
-FIXES = REPO / "corpus" / "fixes.tsv"
-MANIFEST = REPO / "corpus" / "plays.csv"
+FIXES = WORKSPACE / "corpus" / "fixes.tsv"
+MANIFEST = WORKSPACE / "corpus" / "plays.csv"
 CLEAN = REPO / "data" / "clean"
 
 SEP, JOIN = "　", "、"

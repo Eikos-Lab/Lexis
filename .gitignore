@@ -5,7 +5,7 @@ __pycache__/
 .DS_Store
 
 # 语料和由它生成的一切都不入库：EPUB、解压目录、清洗输出（data/clean）、压缩包（data/dist）
-# 入库的清洗规格、修补账本、清单（sha256）放在 corpus/
+# 入库的清洗规格、修补账本、清单（sha256）放在 ZChenWorkspace/corpus/
 data/
 *.zip
 
