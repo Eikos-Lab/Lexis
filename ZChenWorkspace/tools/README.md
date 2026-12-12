@@ -26,7 +26,7 @@ ZChenWorkspace/tools/gpu pull              # 连接断了之后：看进度，�
 ```
 
 - 型号从高到低：H100 > G4 > A100 > L4 > T4。每轮从你要的型号开始往下各申请一次，第一张成功的就用；没资格的划掉，没货或服务器忙的下一轮再试。T4 不支持 bf16。
-- 任务在 VM 上的仓库根目录运行，`PYTHONPATH=ZChenWorkspace/src`，用 Colab 自带的 torch；要带回来的东西写进 `runs/`。代码里设备这样选：有 CUDA 用 `cuda`，否则 `mps`。
+- 任务在 VM 上的仓库根目录运行，`PYTHONPATH=src`，用 Colab 自带的 torch；要带回来的东西写进 `runs/`。代码里设备这样选：有 CUDA 用 `cuda`，否则 `mps`。
 - 你的 Google AI Pro 带的是 Colab Pro 这一档：每月 200 compute units，**没有后台执行**。跑任务时 Mac 必须醒着、连着（脚本会拦住闲置睡眠，夜里跑请插电、别合盖）；连接一断，VM 可能很快被回收。
 - 所以训练代码要定期把检查点写进 `runs/<任务名>/`（先写临时文件再 `os.replace`，免得同步到半个文件）。`run` 跑的过程中每 10 分钟把 VM 上新写的东西同步回 Mac；VM 没了就从 Mac 上的检查点续训：
 

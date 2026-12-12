@@ -1,4 +1,4 @@
-"""检查清洗结果。规格见 ZChenWorkspace/corpus/CLEANING.md 的“校验”一节。
+"""检查清洗结果。规格见 corpus/CLEANING.md 的“校验”一节。
 
     uv run ZChenWorkspace/tools/check_corpus.py
 
@@ -16,11 +16,10 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-WORKSPACE = Path(__file__).resolve().parents[1]
-REPO = WORKSPACE.parent
+REPO = Path(__file__).resolve().parents[2]
 EPUB = REPO / "data" / "raw" / "莎士比亚悲剧喜剧全集（朱生豪译本）.epub"
-FIXES = WORKSPACE / "corpus" / "fixes.tsv"
-MANIFEST = WORKSPACE / "corpus" / "plays.csv"
+FIXES = REPO / "corpus" / "fixes.tsv"
+MANIFEST = REPO / "corpus" / "plays.csv"
 CLEAN = REPO / "data" / "clean"
 
 SEP, JOIN = "　", "、"

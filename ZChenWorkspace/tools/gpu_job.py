@@ -60,7 +60,7 @@ def sync_loop(stop: threading.Event) -> None:
 stop = threading.Event()
 threading.Thread(target=sync_loop, args=(stop,), daemon=True).start()
 
-env = dict(os.environ, PYTHONPATH=str(W / "ZChenWorkspace" / "src"), PYTHONUNBUFFERED="1")
+env = dict(os.environ, PYTHONPATH=str(W / "src"), PYTHONUNBUFFERED="1")
 with open(W / "runs" / f"{name}.log", "w") as log:
     proc = subprocess.Popen(cmd, shell=True, executable="/bin/bash", cwd=W, env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # fmt: skip

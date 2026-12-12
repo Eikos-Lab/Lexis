@@ -13,7 +13,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["ZChenWorkspace/src/lexis"]
+packages = ["src/lexis"]
 
 [tool.ruff]
 line-length = 100
