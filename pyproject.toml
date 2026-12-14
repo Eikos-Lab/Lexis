@@ -20,4 +20,4 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["ZChenWorkspace/tests"]
-pythonpath = ["ZChenWorkspace/tools"]
+pythonpath = ["ZChenWorkspace/tools", "ZChenWorkspace/src"]
