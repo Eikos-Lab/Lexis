@@ -1,4 +1,8 @@
 from bpe import get_stats,merge
+import re
+
+CJK_SPLIT_PATTERN = r'[\u4e00-\u9fff·]+|[^\u4e00-\u9fff·]'
+
 
 class BasicTokenizer:
     def __init__(self) -> None:
@@ -67,3 +71,39 @@ class BasicTokenizer:
         self.vocab = {i: bytes([i]) for i in range(256)}
         for (p0, p1), idx in self.merges.items():
             self.vocab[idx] = self.vocab[p0] + self.vocab[p1]
+
+
+class RegexTokenizer(BasicTokenizer):
+    def __init__(self,pattern=CJK_SPLIT_PATTERN):
+        super().__init__()
+        self.pattern = pattern 
+        self.compiled_pattern = re.compile(pattern)
+
+    def train(self,text,vocab_size,verbose=False):
+        text_block = self.compiled_pattern.findall(text)
+        ids = []
+        for chunk in text_block:
+            ids.append(list(chunk.encode("utf-8")))
+        self.merges = {}
+        self.vocab = {i:bytes([i]) for i in range(256)}
+        for i in range(vocab_size-256):
+            stats = {}
+            for chunk in ids:
+                stats = get_stats(chunk,stats)
+            if stats == {}:
+                break
+            pair = max(stats,key=stats.get)
+            idx = 256 + i
+            if verbose:
+                print(f"merging {pair} into new token {idx}")
+            ids = [merge(chunk,pair,idx) for chunk in ids]
+            self.merges[pair] = idx
+            self.vocab[idx] = self.vocab[pair[0]] + self.vocab[pair[1]]
+
+    def encode(self,text):
+        ids = []
+        for chunk in self.compiled_pattern.findall(text):
+            ids.extend(super().encode(chunk))
+        return ids
+
+        
