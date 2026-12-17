@@ -1,11 +1,22 @@
 import json
 
-from corpus import Corpus
-from bpe import BPE
-
 from pathlib import Path
-from ztan import paths
 import time
+
+if __package__:
+    from .corpus import Corpus
+    from .bpe import BPE
+else:
+    from corpus import Corpus
+    from bpe import BPE
+
+if __package__ and "." in __package__:
+    from ..ztan import paths
+    from .. import cpp
+else:
+    from ztan import paths
+    import cpp
+
 
 class CharacterTokenizer:
     def __init__(self, encoder: dict[str, int]) -> None:
@@ -61,6 +72,12 @@ class BPETokenizer:
     def vocab_size(self) -> int:
         return len(self.char_tokenizer.encoder) + len(self.merges)
 
+    # def vocabulary(self) -> dict[int, str]:
+    #     result: dict[int, str] = {}
+    #     for v in self.merges.values():
+    #         char = self.decode([v])
+
+
     @classmethod
     def from_corpus(
             cls,
@@ -68,10 +85,8 @@ class BPETokenizer:
             target_vocab_size: int
     ):
         character_tokenizer = CharacterTokenizer.from_corpus(corpus)
-        documents = [
-            character_tokenizer.encode(text)
-            for text in corpus.texts.values()
-        ]
+
+        documents = [character_tokenizer.encode(text) for text in corpus.texts.values()]
         merges = BPE.train(
             documents,
             len(character_tokenizer.encoder),
@@ -81,14 +96,29 @@ class BPETokenizer:
 
 
 if __name__ == "__main__":
-    corpus = Corpus(paths.DATA / "clean")
+    # corpus = Corpus(paths.DATA / "clean")
+    #
+    # start = time.perf_counter()
+    #
+    # tokenizer = BPETokenizer.from_corpus(corpus, 4359)
 
-    start = time.perf_counter()
+    # cpp.test()
+    l: cpp.Linklist = cpp.Linklist([1, 2, 3, 4, 5])
+    print(len(l))
+    l.append(117)
+    print(l.size())
+    l.print()
+    print(l)
+    l.append(3)
+    l.pop(l[3][0])
+    print(l)
+    print(l.contains(l[2][0]))
+    l.insert_by_key(l[4][0], 777)
+    print(l)
 
-    tokenizer = BPETokenizer.from_corpus(corpus, 4359)
-
-    elapsed = time.perf_counter() - start
 
 
-    print(f"Training time: {elapsed:.3f} s")
-    print(f"Vocabulary size: {tokenizer.vocab_size()}")
+    # elapsed = time.perf_counter() - start
+    #
+    # print(f"Training time: {elapsed:.3f} s")
+    # print(f"Vocabulary size: {tokenizer.vocab_size()}")

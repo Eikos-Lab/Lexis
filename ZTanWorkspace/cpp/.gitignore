@@ -1,0 +1,20 @@
+# Managed by pycpp. Share sources and verified Python builds.
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+/_pycpp/runtime.py
+/_pycpp/CMakeLists.txt
+/_pycpp/pycpp.hpp
+/_pycpp/pycpp.json
+/.clangd
+/_pycpp/cache/
+/.cache/clangd/
+!/.gitignore
+!/__init__.py
+!/_pycpp/
+!/_pycpp/__init__.py
+!/_pycpp/__init__.pyi
+!/_pycpp/_native.cpython-3[0-9]-darwin.so
+!/_pycpp/_native.cpython-3[0-9][0-9]-darwin.so
+!/_pycpp/_native.cpython-3[0-9][0-9]t-darwin.so

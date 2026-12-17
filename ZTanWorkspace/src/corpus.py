@@ -1,4 +1,7 @@
-from ztan import paths
+if __package__ and "." in __package__:
+    from ..ztan import paths
+else:
+    from ztan import paths
 from pathlib import Path
 
 class Corpus:
