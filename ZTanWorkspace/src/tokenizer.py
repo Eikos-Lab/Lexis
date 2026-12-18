@@ -1,4 +1,5 @@
 import json
+from collections import deque
 
 from pathlib import Path
 import time
@@ -62,21 +63,32 @@ class BPETokenizer:
     ) -> None:
         self.char_tokenizer = char_tokenizer
         self.merges = merges.copy()
+        self.vk_merges: dict[int, tuple[int, int]] = {}
+        self.cache: dict[int, str] = self.char_tokenizer.decoder.copy()
+        for k, v in self.merges.items():
+            self.vk_merges[v] = k
 
     def encode(self, text: str) -> list[int]:
         return BPE.encode(self.char_tokenizer.encode(text), self.merges)
 
     def decode(self, tokens: list[int]) -> str:
-        return self.char_tokenizer.decode(BPE.decode(tokens, self.merges))
+        return "".join(self.vocabulary(t) for t in tokens)
 
     def vocab_size(self) -> int:
         return len(self.char_tokenizer.encoder) + len(self.merges)
 
-    # def vocabulary(self) -> dict[int, str]:
-    #     result: dict[int, str] = {}
-    #     for v in self.merges.values():
-    #         char = self.decode([v])
+    def vocabularies(self) -> dict[int, str]:
+        flat_merges: dict[int, str] = self.char_tokenizer.decoder.copy()
+        for k in self.vk_merges:
+            flat_merges[k] = self.vocabulary(k)
+        return flat_merges
 
+    def vocabulary(self, k: int) -> str:
+        if k not in self.cache:
+            a, b = self.vk_merges[k]
+            self.cache[k] = self.vocabulary(a) + self.vocabulary(b)
+
+        return self.cache[k]
 
     @classmethod
     def from_corpus(

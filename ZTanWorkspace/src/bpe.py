@@ -1,106 +1,96 @@
-if __package__ and "." in __package__:
-    from .. import cpp
-else:
-    import cpp
+"""Pure Python incremental BPE. No native extension required."""
+from itertools import chain
+
+Pair = tuple[int, int]
+Positions = dict[Pair, set[int]]
 
 
 class BPE:
     BOUNDARY = -1
 
     @staticmethod
-    def pair_frequency(tokens_dict: dict[int, int]) -> dict[tuple[int, int], list[int]]:
-        token_pairs: dict[tuple[int, int], list[int]] = {}
-        for i in range(len(tokens_dict) - 1):
-            if tokens_dict[i + 1] == BPE.BOUNDARY or tokens_dict[i] == BPE.BOUNDARY:
-                continue
-            pair: tuple[int, int] = (tokens_dict[i], tokens_dict[i + 1])
-
-            if pair in token_pairs:
-                token_pairs[pair].append(i)
-            else:
-                token_pairs[pair] = [i]
-
-        return token_pairs
+    def pair_frequency(tokens_dict: dict[int, int]) -> Positions:
+        pairs: Positions = {}
+        prev = None
+        for i in sorted(tokens_dict):
+            if prev is not None:
+                pair = tokens_dict[prev], tokens_dict[i]
+                if BPE.BOUNDARY not in pair:
+                    pairs.setdefault(pair, set()).add(prev)
+            prev = i
+        return pairs
 
     @staticmethod
-    def merge(
-            pair: tuple[int, int],
-            tokens: dict[int, int],
-            new_id: int,
-            token_pairs: dict[tuple[int, int], list[int]]
-    ) -> tuple[dict[int, int], dict[tuple[int, int], list[int]]]:
+    def merge(pair: Pair, tokens: dict[int, int], new_id: int,
+              token_pairs: Positions, *, before=None, after=None):
+        if before is None or after is None:
+            keys = sorted(tokens)
+            before = dict(zip(keys[1:], keys))
+            after = dict(zip(keys, keys[1:]))
 
-        # Python 练习版。保留节点 key，只更新合并位置左右两边的 pair。
-        keys = list(tokens)
-        before = dict(zip(keys[1:], keys))
-        after = dict(zip(keys, keys[1:]))
-
-        def remove_position(old_pair, index):
-            positions = token_pairs[old_pair]
-            positions.remove(index)
+        def remove_position(old_pair, key):
+            positions = token_pairs.get(old_pair)
+            if positions is None:
+                return
+            positions.discard(key)
             if not positions:
                 del token_pairs[old_pair]
 
-        for i in sorted(token_pairs[pair]):
-            if i not in tokens:  # 重叠的 pair，前一轮已经合并了它的左节点
+        # Ascending original positions ensure left-to-right overlapping merges.
+        for i in sorted(token_pairs.pop(pair)):
+            if i not in tokens:
                 continue
-            j = after[i]
-            left = before.get(i)
-            right = after.get(j)
+            j = after.get(i)
+            if j is None or (tokens[i], tokens[j]) != pair:
+                continue
+            left, right = before.get(i), after.get(j)
             if left is not None and tokens[left] != BPE.BOUNDARY:
                 remove_position((tokens[left], tokens[i]), left)
-                token_pairs.setdefault((tokens[left], new_id), []).append(left)
-            if right is not None:
+                token_pairs.setdefault((tokens[left], new_id), set()).add(left)
+            if right is not None and tokens[right] != BPE.BOUNDARY:
+                remove_position((tokens[j], tokens[right]), j)
+                token_pairs.setdefault((new_id, tokens[right]), set()).add(i)
+            if right is None:
+                del after[i]
+            else:
+                after[i] = right
                 before[right] = i
-                if tokens[right] != BPE.BOUNDARY:
-                    remove_position((tokens[j], tokens[right]), j)
-                    token_pairs.setdefault((new_id, tokens[right]), []).append(i)
-            remove_position(pair, i)
+            del before[j]
+            after.pop(j, None)
             tokens[i] = new_id
             del tokens[j]
-
         return tokens, token_pairs
 
     @staticmethod
-    def train_python(
-            document: dict[int, int],
-            vocab_size: int,
-            target_vocab_size: int
-    ) -> dict[tuple[int, int], int]:
-        document = document.copy()
-        pair_freq = BPE.pair_frequency(document)
-        result: dict[tuple[int, int], int] = {}
-
-        while vocab_size < target_vocab_size:
-            if not pair_freq:
-                break
-            max_fre_pair = min(
-                pair_freq,
-                key=lambda x: (-len(pair_freq[x]), x)
-            )
-            if len(pair_freq[max_fre_pair]) < 2:
-                break
-            new_id = vocab_size
-            document, pair_freq = BPE.merge(max_fre_pair, document, new_id, pair_freq)
-            vocab_size += 1
-            result[max_fre_pair] = new_id
-        return result
+    def train_python(document: dict[int, int], vocab_size: int,
+                     target_vocab_size: int) -> dict[Pair, int]:
+        return BPE._train(document.copy(), vocab_size, target_vocab_size)
 
     @staticmethod
-    def train(
-            documents: list[list[int]] | dict[int, int],
-            vocab_size: int,
-            target_vocab_size: int
-    ) -> dict[tuple[int, int], int]:
+    def train(documents: list[list[int]] | dict[int, int], vocab_size: int,
+              target_vocab_size: int) -> dict[Pair, int]:
         if isinstance(documents, dict):
-            tokens = [documents[i] for i in range(len(documents))]
-        else:
-            tokens = []
-            for document in documents:
-                tokens.extend(document)
-                tokens.append(BPE.BOUNDARY)
-        merges = cpp.BPE(tokens).train(vocab_size, target_vocab_size)
-        return dict(BPE.by_rank(merges))
+            return BPE.train_python(documents, vocab_size, target_vocab_size)
+        stream = chain.from_iterable(chain(doc, (BPE.BOUNDARY,)) for doc in documents)
+        return BPE._train(dict(enumerate(stream)), vocab_size, target_vocab_size)
+
+    @staticmethod
+    def _train(tokens, vocab_size, target_vocab_size):
+        pairs = BPE.pair_frequency(tokens)
+        keys = sorted(tokens)
+        before = dict(zip(keys[1:], keys))
+        after = dict(zip(keys, keys[1:]))
+        del keys
+        rules = {}
+        for new_id in range(vocab_size, target_vocab_size):
+            if not pairs:
+                break
+            best = min(pairs, key=lambda p: (-len(pairs[p]), p))
+            if len(pairs[best]) < 2:
+                break
+            BPE.merge(best, tokens, new_id, pairs, before=before, after=after)
+            rules[best] = new_id
+        return rules
 
     @staticmethod
     def by_rank(merges: dict[tuple[int, int], int]):
