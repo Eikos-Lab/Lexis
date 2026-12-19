@@ -87,6 +87,15 @@ public:
        return linklist.max();
     }
 
+    std::vector<int> get_tokens() {
+        Node* t = linklist.get_head();
+        std::vector<int> list;
+        for(; t != nullptr; t = t->next) {
+            list.push_back(t->value);
+        }
+        return list;
+    }
+
 private:
     void pair_frequency_init() {
         for (Node *n = linklist.get_head(); n && n->next; n = n->next) {
