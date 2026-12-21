@@ -41,6 +41,7 @@ public:
 
     std::map<std::pair<int, int>, int>
     train(int vocab_size, int target_vocab_size) {
+
         next_id = vocab_size;
         std::map<std::pair<int, int>, int> merges = {};
 

@@ -4,7 +4,6 @@ from itertools import chain
 Pair = tuple[int, int]
 Positions = dict[Pair, set[int]]
 
-
 class BPE:
     BOUNDARY = -1
 
