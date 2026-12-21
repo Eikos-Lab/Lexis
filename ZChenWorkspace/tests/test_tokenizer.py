@@ -23,10 +23,11 @@ def trained(text: str = TEXT, vocab_size: int = 256 + 40) -> BasicTokenizer:
 
 
 def test_wikipedia_example():
-    # 维基百科 BPE 词条的例子；平手时取先出现的那一对
+    # 维基百科 BPE 词条的例子：aa→Z、ab→Y、ZY→X
+    # 第二轮 (256,97) 和 (97,98) 都是 2 次，平局取编号最小的 (97,98)
     tok = BasicTokenizer()
     tok.train("aaabdaaabac", 256 + 3)
-    assert tok.merges == {(97, 97): 256, (256, 97): 257, (257, 98): 258}
+    assert tok.merges == {(97, 97): 256, (97, 98): 257, (256, 257): 258}
     assert tok.encode("aaabdaaabac") == [258, 100, 258, 97, 99]
     assert tok.decode([258, 100, 258, 97, 99]) == "aaabdaaabac"
 
@@ -81,7 +82,7 @@ def test_decode_broken_utf8_gives_replacement_char():
 def test_train_again_starts_over():
     tok = trained()
     tok.train("aaabdaaabac", 256 + 3)
-    assert tok.merges == {(97, 97): 256, (256, 97): 257, (257, 98): 258}
+    assert tok.merges == {(97, 97): 256, (97, 98): 257, (256, 257): 258}
     assert sorted(tok.vocab) == list(range(259))  # 键只能是 0…258，没有上一次留下的
 
 

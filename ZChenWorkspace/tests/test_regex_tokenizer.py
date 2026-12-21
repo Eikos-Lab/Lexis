@@ -60,6 +60,13 @@ def test_pair_counts_add_up_over_chunks():
     assert tok.merges == {(97, 98): 256, (99, 100): 257}
 
 
+def test_ties_go_to_the_smallest_pair():
+    # (b,a) 先出现，(a,b) 编号更小，两者都是 1 次：取 (a,b)，跟字典插入顺序无关
+    tok = RegexTokenizer(ASCII)
+    tok.train("ba,ab", 256 + 1)
+    assert tok.merges == {(97, 98): 256}
+
+
 def test_no_token_spans_two_chunks():
     tok = trained()
     chunks = chunk_bytes(CJK_SPLIT_PATTERN, TEXT)
