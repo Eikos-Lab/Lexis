@@ -1,5 +1,7 @@
-from bpe import get_stats,merge
 import re
+import heapq
+import collections
+from bpe import get_stats,merge
 
 CJK_SPLIT_PATTERN = r'[\u4e00-\u9fff·]+|[^\u4e00-\u9fff·]'
 
@@ -19,7 +21,7 @@ class BasicTokenizer:
             stats = get_stats(ids)
             if stats == {}:
                 break
-            pair = max(stats,key=stats.get)
+            pair = min(stats, key=lambda p: (-stats[p], p))
             idx = 256 + i
             if verbose:
                 print(f"merging {pair} into new token {idx}")
@@ -80,25 +82,64 @@ class RegexTokenizer(BasicTokenizer):
         self.compiled_pattern = re.compile(pattern)
 
     def train(self,text,vocab_size,verbose=False):
+
         text_block = self.compiled_pattern.findall(text)
-        ids = []
-        for chunk in text_block:
-            ids.append(list(chunk.encode("utf-8")))
+        counter = collections.Counter(text_block)
+        words = []
+        freqs = []
+        for chunk, n in counter.items():
+            words.append(list(chunk.encode("utf-8")))
+            freqs.append(n)
+        stats = {}
+        where = {}
+        for w in range(len(words)):
+            f = freqs[w]
+            for p,n in get_stats(words[w]).items():
+                stats[p] = stats.get(p,0) + n*f
+                if p not in where:
+                    where[p] = set()
+                where[p].add(w)
+        h = []
+        for p,c in stats.items():
+            h.append((-c,p))
+        heapq.heapify(h)
         self.merges = {}
         self.vocab = {i:bytes([i]) for i in range(256)}
+
         for i in range(vocab_size-256):
-            stats = {}
-            for chunk in ids:
-                stats = get_stats(chunk,stats)
             if stats == {}:
                 break
-            pair = max(stats,key=stats.get)
+            while True:
+                c,p = heapq.heappop(h)
+                if stats.get(p) == -c:
+                    pair = p
+                    break
             idx = 256 + i
             if verbose:
                 print(f"merging {pair} into new token {idx}")
-            ids = [merge(chunk,pair,idx) for chunk in ids]
             self.merges[pair] = idx
             self.vocab[idx] = self.vocab[pair[0]] + self.vocab[pair[1]]
+            changed = set()
+            for w in where.pop(pair):
+                old = words[w]
+                f = freqs[w]
+                for p,n in get_stats(old).items():
+                    changed.add(p)
+                    stats[p] -= n*f
+                    if stats[p] == 0:
+                        del stats[p]
+                    if p != pair:
+                        where[p].discard(w)
+                words[w] = merge(old,pair,idx)
+                for p,n in get_stats(words[w]).items():
+                    changed.add(p)
+                    stats[p] = stats.get(p,0) + n*f
+                    if p not in where:
+                        where[p] = set()
+                    where[p].add(w)
+            for p in changed:
+                if p in stats:
+                    heapq.heappush(h,(-stats[p],p))
 
     def encode(self,text):
         ids = []
