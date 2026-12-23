@@ -23,7 +23,7 @@ DIGITS = r"[0-9]{1,2}|[^0-9]"  # 数字两位一组，其他字符各自一块
 
 def trained(pattern=CJK_SPLIT_PATTERN, text=TEXT, vocab_size=256 + 60):
     tok = RegexTokenizer(pattern)
-    tok.train(text, vocab_size)
+    tok.TRAIN(text, vocab_size)
     return tok
 
 
@@ -56,7 +56,7 @@ def test_pair_counts_add_up_over_chunks():
     # 块是 ab / , / ab / , / cd：(a,b) 在两块里各出现一次，合计 2 次，最多
     # (b,",") 跨了块，不算；只数最后一块的话会先合并 (c,d)
     tok = RegexTokenizer(ASCII)
-    tok.train("ab,ab,cd", 256 + 2)
+    tok.TRAIN("ab,ab,cd", 256 + 2)
     assert tok.merges == {(97, 98): 256, (99, 100): 257}
 
 
@@ -71,14 +71,14 @@ def test_no_token_spans_two_chunks():
 def test_basic_tokenizer_does_span_chunks():
     # 对照：同样的文本不切块，就会合出跨块的 token，比如“葛罗斯特　”
     tok = BasicTokenizer()
-    tok.train(TEXT, 256 + 60)
+    tok.TRAIN(TEXT, 256 + 60)
     chunks = chunk_bytes(CJK_SPLIT_PATTERN, TEXT)
     assert any(not any(tok.vocab[i] in c for c in chunks) for i in tok.merges.values())
 
 
 def test_whole_text_pattern_equals_basic():
     basic = BasicTokenizer()
-    basic.train(TEXT, 256 + 60)
+    basic.TRAIN(TEXT, 256 + 60)
     tok = trained(WHOLE)
     assert tok.merges == basic.merges
     assert tok.encode(TEXT) == basic.encode(TEXT)
@@ -88,7 +88,7 @@ def test_encode_splits_before_merging():
     # 数字两位一组（GPT-4 是三位一组）。训练时 (2,3) 在块 "23" 里学到了；
     # 编码 "1234" 时块是 "12" / "34"，2 和 3 分在两块，不能合并
     tok = RegexTokenizer(DIGITS)
-    tok.train("23,23,23", 256 + 1)
+    tok.TRAIN("23,23,23", 256 + 1)
     assert tok.merges == {(50, 51): 256}
     assert tok.encode("23") == [256]
     assert tok.encode("1234") == [49, 50, 51, 52]
@@ -122,14 +122,14 @@ def test_empty_text_and_vocab_256():
 
 def test_train_again_starts_over():
     tok = trained(ASCII)
-    tok.train("ab,ab,cd", 256 + 2)
+    tok.TRAIN("ab,ab,cd", 256 + 2)
     assert tok.merges == {(97, 98): 256, (99, 100): 257}
     assert sorted(tok.vocab) == list(range(258))
 
 
 def test_save_and_load(tmp_path):
     tok = trained()
-    tok.save(tmp_path / "cjk")
+    tok._save(tmp_path / "cjk")
     loaded = RegexTokenizer(CJK_SPLIT_PATTERN)
     loaded.load(tmp_path / "cjk.model")
     assert loaded.merges == tok.merges

@@ -4,7 +4,7 @@ import time
 from collections import defaultdict, Counter
 from itertools import pairwise
 
-from cpp.src.test import BOUNDARY
+from src.text.pretokenizer import BOUNDARY
 
 
 class Bigram:

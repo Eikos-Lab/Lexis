@@ -18,14 +18,14 @@ TEXT = (
 
 def trained(text: str = TEXT, vocab_size: int = 256 + 40) -> BasicTokenizer:
     tok = BasicTokenizer()
-    tok.train(text, vocab_size)
+    tok.TRAIN(text, vocab_size)
     return tok
 
 
 def test_wikipedia_example():
     # 维基百科 BPE 词条的例子；平手时取先出现的那一对
     tok = BasicTokenizer()
-    tok.train("aaabdaaabac", 256 + 3)
+    tok.TRAIN("aaabdaaabac", 256 + 3)
     assert tok.merges == {(97, 97): 256, (256, 97): 257, (257, 98): 258}
     assert tok.encode("aaabdaaabac") == [258, 100, 258, 97, 99]
     assert tok.decode([258, 100, 258, 97, 99]) == "aaabdaaabac"
@@ -33,7 +33,7 @@ def test_wikipedia_example():
 
 def test_vocab_holds_the_bytes_of_each_token():
     tok = BasicTokenizer()
-    tok.train("aaabdaaabac", 256 + 3)
+    tok.TRAIN("aaabdaaabac", 256 + 3)
     assert tok.vocab[97] == b"a"
     assert tok.vocab[258] == b"aaab"
     assert len(tok.vocab) == 259
@@ -80,7 +80,7 @@ def test_decode_broken_utf8_gives_replacement_char():
 
 def test_train_again_starts_over():
     tok = trained()
-    tok.train("aaabdaaabac", 256 + 3)
+    tok.TRAIN("aaabdaaabac", 256 + 3)
     assert tok.merges == {(97, 97): 256, (256, 97): 257, (257, 98): 258}
     assert sorted(tok.vocab) == list(range(259))  # 键只能是 0…258，没有上一次留下的
 
@@ -88,7 +88,7 @@ def test_train_again_starts_over():
 def test_train_stops_when_nothing_left_to_merge():
     # "ab" 合并一次就只剩一个 token，再要 9 次也没有可合并的对了
     tok = BasicTokenizer()
-    tok.train("ab", 256 + 10)
+    tok.TRAIN("ab", 256 + 10)
     assert tok.merges == {(97, 98): 256}
     assert tok.encode("ab") == [256]
 

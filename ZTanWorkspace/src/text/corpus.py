@@ -1,11 +1,12 @@
-if __package__ and "." in __package__:
-    from ..ztan import paths
-else:
-    from ztan import paths
 from pathlib import Path
 
+from ztan import paths
+
+
+
+
 class Corpus:
-    def __init__(self, folder_path = paths.DATA / "clean"):
+    def __init__(self, folder_path):
         self.folder_path: Path = folder_path
         self.texts: dict[str, str] = {}
         self.vocab: dict[str, int] = {}
@@ -37,7 +38,7 @@ class Corpus:
 
 
 if __name__ == "__main__":
-    corpus = Corpus(paths.DATA / "clean")
+    corpus = Corpus(paths.Data.CLEAN)
     # print(corpus.get("麦克白"))
     # print(corpus.size())
     # print(corpus.vocab_size())

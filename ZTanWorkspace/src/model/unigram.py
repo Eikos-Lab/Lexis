@@ -2,7 +2,7 @@ import math
 import random
 from collections import Counter
 
-from cpp.src.test import BOUNDARY
+from src.text.pretokenizer import BOUNDARY
 
 
 class Unigram:

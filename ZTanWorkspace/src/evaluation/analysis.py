@@ -1,9 +1,8 @@
-import math
 import unicodedata
 from collections import Counter
 
-from cpp.src.test import BOUNDARY
-from src.bigram import Bigram
+from src.text.pretokenizer import BOUNDARY
+from src.model.bigram import Bigram
 
 
 class Analysis:
