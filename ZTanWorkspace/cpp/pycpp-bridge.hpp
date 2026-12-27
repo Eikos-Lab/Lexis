@@ -4,5 +4,5 @@
 // #include "src/example.hpp"
 
 
-#include "./src/linklist.hpp"
+#include "./src/entry.hpp"
 #include "./src/bpe.hpp"

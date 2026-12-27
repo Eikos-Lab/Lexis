@@ -62,7 +62,7 @@ class PreTokenizer:
         else:
             pattern = PreTokenizer.PATTERN
         texts: list[str] = documents.values() if isinstance(documents, dict) else documents
-        documents = [PreTokenizer.split(text, pattern=pattern, path=path) for text in texts]
+        documents = [PreTokenizer.split(text, pattern=pattern) for text in texts]
         if path:
             PreTokenizer._save(path, documents)
         return documents

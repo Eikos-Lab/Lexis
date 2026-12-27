@@ -11,21 +11,21 @@ Positions = dict[Pair, set[int]]
 class BPE:
     BOUNDARY = -1
 
-    def __init__(self, tokens: list[int] | Path):
+    def __init__(self, tokens: list[int] | Path, vocab_size):
         if isinstance(tokens, Path):
             with open(tokens, "r") as file:
                 tokens: list[int] = json.load(file)
-        self.bpe_cpp = cpp.BPE(tokens)
+        self.bpe_cpp = cpp.BPE(tokens, vocab_size)
         self.merge: dict[tuple[int, int], int] = {}
 
-    def train(self, vocab_size, target_vocab_size, *, path: Path | None = None):
-        self.merge = self.bpe_cpp.train(vocab_size, target_vocab_size)
+    def train(self, target_vocab_size, *, path: Path | None = None):
+        self.merge = self.bpe_cpp.train(target_vocab_size)
         if path:
-            with open(path, "r") as file:
+            with open(path, "w") as file:
                 json.dump(self.merge, file)
 
     def vocab_size(self):
-        return self.bpe_cpp.max()
+        return 256 + len(self.merge)
 
     @staticmethod
     def encode(

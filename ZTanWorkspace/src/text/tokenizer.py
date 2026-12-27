@@ -26,10 +26,12 @@ class ByteTokenizer:
         return sentence.encode(encoding="utf-8", errors="replace")
 
     @staticmethod
-    def decode(path_or_str: Path | list[int]) -> str:
-        if isinstance(path_or_str, Path):
-            with open(path_or_str, "r") as file:
+    def decode(list_or_path: Path | list[int]) -> str:
+        if isinstance(list_or_path, Path):
+            with open(list_or_path, "r") as file:
                 encoded_list: list[int] = json.load(file)
+        else:
+            encoded_list = list_or_path
         encoded_list: bytes = bytes([x for x in encoded_list if x != BOUNDARY])
         return encoded_list.decode(encoding="utf-8", errors="replace")
 

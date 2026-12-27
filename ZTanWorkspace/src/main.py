@@ -81,8 +81,8 @@ from src.bpe.bpe import BPE
 s3_c0 = time.perf_counter()
 
 # BPE
-bpe = BPE(paths.BYTE.TRAIN)
-bpe.train(256, 8258)
+bpe = BPE(paths.BYTE.TRAIN, 256)
+bpe.train(8258)
 
 s3_e = time.perf_counter()
 
