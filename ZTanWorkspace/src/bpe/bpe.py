@@ -1,5 +1,6 @@
 """Pure Python incremental BPE. No native extension required."""
 import json
+import time
 from itertools import pairwise
 from pathlib import Path
 
@@ -19,10 +20,13 @@ class BPE:
         self.merge: dict[tuple[int, int], int] = {}
 
     def train(self, target_vocab_size, *, path: Path | None = None):
+        cpp_train_start = time.perf_counter()
         self.merge = self.bpe_cpp.train(target_vocab_size)
+        cpp_train_end = time.perf_counter()
         if path:
             with open(path, "w") as file:
                 json.dump(self.merge, file)
+        return cpp_train_end - cpp_train_start
 
     def vocab_size(self):
         return 256 + len(self.merge)

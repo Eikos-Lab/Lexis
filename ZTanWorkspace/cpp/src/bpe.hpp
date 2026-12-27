@@ -40,6 +40,13 @@ class BPE {
     // 之后可以通过预先记录的索引恢复文档边界和预分词边界
     static constexpr int BOUNDARY = -1;
 
+    // 复用临时内存
+    // clear() 会将 size 归零，同时保留 capacity
+    std::vector<int> edges = {};
+    std::vector<int> counts = {};
+    std::vector<int> cursor = {};
+    std::vector<int> touched = {};
+
 public:
     BPE(const std::vector<int> &tokens, int vocab_size)
         : tokens(tokens),
@@ -53,15 +60,28 @@ public:
 
     // 返回 merges list[list[pair.x, pair.y, new_id]]
     std::vector<std::array<int, 3>> train(int target_vocab_size) {
+        // 输入检查
+        if (target_vocab_size <= next_id)
+            return {};
+
         std::vector<std::array<int, 3>> merges = {};
-        // 预先分配内存
         merges.reserve(target_vocab_size - next_id);
+        // 局部变量复用初始化
+        int max_new_pair_num = 2 * target_vocab_size + 1;
+        cursor.resize(max_new_pair_num); // 至少在训练结束时会用到的内存
+        touched.reserve(max_new_pair_num); // touched 确定的“至少”情况是一轮最多可能产生的 new pair 数量
+        counts.resize(max_new_pair_num);
 
         while(next_id < target_vocab_size) {
             // 先检查
             if (headq.empty()) break;
-            // 先取堆顶
+            // 先取堆顶立刻弹出 提前做 pop
+            // 避免新插入的 new pair 成为堆顶 然后立马被 pop
             Entry top_pair_candidate = headq.top();
+            headq.pop();
+            // 立刻判断是不是需要处理的候选 初筛
+            if (top_pair_candidate.frequency < 2)
+                break;
             // 惰性判断 统计真实频率
             int write = top_pair_candidate.start;
             // 统计 positions 索引
@@ -71,10 +91,10 @@ public:
                     positions[write++] = p;
             }
             int real_frequency = write - top_pair_candidate.start;
-            if (real_frequency == 0) {
-                headq.pop();
-            } else if (top_pair_candidate.frequency > real_frequency) {
-                headq.pop();
+            // 真实频率不足 2 直接丢弃 没有后续的重复入堆策略
+            if (real_frequency < 2)
+                continue;
+            if (top_pair_candidate.frequency > real_frequency) {
                 top_pair_candidate.frequency = real_frequency;
                 headq.push(top_pair_candidate);
             } else {
@@ -83,7 +103,6 @@ public:
                 merges.push_back({
                     top_pair_candidate.a,
                     top_pair_candidate.b, next_id});
-                headq.pop();
                 next_id++;
             }
         }
@@ -109,22 +128,25 @@ public:
 
 private:
 
-    public: void merge(const Entry& entry, int new_id) {
+    void merge(const Entry& entry, int new_id) {
 
         // 先全部合并、统计边界
         // 知道最多产生多少个 edge，却不知道最终有多少个有效的 edge
-        // reserve() 提前分配内存，同时允许通过 push_back() 自然地填写元素
-        // 这样我就不用初始化一个奇怪的值
-        std::vector<int> edges;
+        // reserve() 提前分配内存(init 已经分配过基于堆顶频率的内存分配)，同时允许通过 push_back() 自然地填写元素
+        // 牺牲少量内存空间换取更低频率的内存重新分配
+        // 而且这样我也不用初始化一个奇怪的值
+        edges.clear();
         edges.reserve(entry.frequency * 2);
         for(int i = entry.start; i < entry.frequency + entry.start; i++) {
             int p = positions[i];
             if (tokens[p] != entry.a || tokens[p + 1] != entry.b)
                 continue;
-            // 假装合并 填充区间
+
+            // 用 width 找到受影响边界
             int l_b = p - widths[entry.a];
             int r_b = p + widths[entry.b];
-            // 左闭右开
+
+            // 假装合并 填充区间 fill 左闭右开
             std::fill(
             tokens.begin() + (l_b + 1),
             tokens.begin() + (r_b + 1),
@@ -139,28 +161,36 @@ private:
 
         // 计数排序
         // 读取边界 统计频率
-        std::vector<int> counts(2 * new_id + 1, 0);
+        touched.clear();
         for (int p : edges) {
             int a = tokens[p];
             int b = tokens[p + 1];
 
             int key = a != new_id ? a : new_id + b;
-            counts[key]++;
+
+            // Touched List（记录被访问过的索引）
+            // 在训练后期，很多合并实际只产生几十种甚至几种新 pair
+            // 相当于在 counts 计数器的基础上加上一个直接省略了 if(counts[i] == 0) continue;
+            // 这种遍历大量不必要的索引的操作
+            if (counts[key]++ == 0)
+                touched.push_back(key);
         }
 
         int positions_pointer = positions.size();
-        std::vector<int> cursor = {};
-        cursor.resize(2 * new_id + 1);
-        for(int i = 0; i < counts.size(); i++) {
-            cursor[i] = positions_pointer; // 使用 cursor 标注 start
-            int f = counts[i];
-            if(f == 0) continue;
+//        cursor.clear();
+//        // init 已经分配了对于整个训练至少需要的内存空间
+//        // 这里分配的只是避免在最后一轮中多合并出来的一部分新 pair
+//        cursor.reserve(2 * new_id + 1);
+        for (int key : touched) {
+            int f = counts[key];
+            if (f < 2) continue;
+            cursor[key] = positions_pointer;
             int a, b;
-            if (i >= new_id) {
-                b = i - new_id;
+            if (key >= new_id) {
+                b = key - new_id;
                 a = new_id;
             } else {
-                a = i;
+                a = key;
                 b = new_id;
             }
             headq.push({a, b, f, positions_pointer});
@@ -173,8 +203,12 @@ private:
             int b = tokens[p + 1];
 
             int key = a != new_id ? a : new_id + b;
+            if (counts[key] < 2)
+                continue;
             positions[cursor[key]++] = p;
         }
+        for (int key : touched)
+            counts[key] = 0;
         widths.push_back(widths[entry.a] + widths[entry.b]);
     }
     void pair_frequency_init() {
@@ -212,7 +246,8 @@ private:
         for(int i = 0; i < counts.size(); i++) {
             cursor[i] = positions_pointer; // 使用 cursor 标注 start
             int f = counts[i];
-            if(f == 0) continue;
+            // 频率小于 2 的就不用入堆了
+            if(f < 2) continue;
             int a = i / vocab_size;
             int b = i % vocab_size;
             headq.push({a, b, f, positions_pointer});
@@ -227,6 +262,8 @@ private:
             if(a == BOUNDARY) continue;
             if(b == BOUNDARY) continue;
             int key = a * vocab_size + b;
+            if (counts[key] < 2)
+                continue;
             positions[cursor[key]++] = i;
         }
     }

@@ -82,12 +82,12 @@ s3_c0 = time.perf_counter()
 
 # BPE
 bpe = BPE(paths.BYTE.TRAIN, 256)
-bpe.train(8258)
+cpp_bpe_time = bpe.train(8258)
 
 s3_e = time.perf_counter()
 
 print(f"Stage 3: {s3_e - s3_c0:.4f} s")
-# print(f"       ByteTokenizer: {s2_c1 - s2_c0:.4f} s")
+print(f"       cpp_bpe: {cpp_bpe_time:.4f} s")
 # print(f"       Consistency  : {s2_e - s2_c1:.4f} s")
 
 
