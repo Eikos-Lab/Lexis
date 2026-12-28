@@ -1,5 +1,5 @@
-from os import mkdir
 from pathlib import Path
+
 
 def project_root() -> Path:
     for path in Path(__file__).resolve().parents:
@@ -20,17 +20,28 @@ class Data:
     VAL = Path(CLEAN / "val")
 
 class Pretokenized(Data):
-    TRAIN = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_train.json")
-    TEST = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_test.json")
-    VAL = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_val.json")
+    TRAIN = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_train.bin")
+    TEST = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_test.bin")
+    VAL = Path(Data.ROOT / "tokenized" / "pretokenized" / "pretokenized_val.bin")
 
 class BYTE(Data):
-    TRAIN = Path(Data.ROOT / "tokenized" / "byte" / "byte_train.json")
-    TEST = Path(Data.ROOT / "tokenized" / "byte" / "byte_test.json")
-    VAL = Path(Data.ROOT / "tokenized" / "byte" / "byte_val.json")
+    TRAIN = Path(Data.ROOT / "tokenized" / "byte" / "byte_train.bin")
+    TEST = Path(Data.ROOT / "tokenized" / "byte" / "byte_test.bin")
+    VAL = Path(Data.ROOT / "tokenized" / "byte" / "byte_val.bin")
 
 class BPE(Data):
-    MERGES = Path(Data.ROOT / "tokenized" / "bpe" / "bpe_merges.json")
+    MERGES = Path(Data.ROOT / "tokenized" / "bpe" / "bpe_merges.bin")
+    VOCAB = Path(Data.ROOT / "tokenized" / "bpe" / "bpe_vocab.bin")
+
+class FINAL(Data):
+    TRAIN_TOKENS_PLAIN = Path(Data.ROOT / "tokenized" / "final" / "train_plain_tokens.bin")
+    TRAIN_TOKENS_STRUCTURE = Path(Data.ROOT / "tokenized" / "final" / "train_structure_tokens.bin")
+    VAL_TOKENS_PLAIN = Path(Data.ROOT / "tokenized" / "final" / "val_plain_tokens.bin")
+    VAL_TOKENS_STRUCTURE = Path(Data.ROOT / "tokenized" / "final" / "val_structure_tokens.bin")
+    TEST_TOKENS_PLAIN = Path(Data.ROOT / "tokenized" / "final" / "test_plain_tokens.bin")
+    TEST_TOKENS_STRUCTURE = Path(Data.ROOT / "tokenized" / "final" / "test_structure_tokens.bin")
+
+    TOKENS_STRUCTURE = Path(Data.ROOT / "tokenized" / "final" / "structure_tokens.bin")
 
 def create_workspace():
     all_paths: list[Path] = []

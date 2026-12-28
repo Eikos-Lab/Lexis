@@ -93,14 +93,14 @@ class Analysis:
     def analyze_bigram(self, model: Bigram) -> dict[str, object]:
         information: dict[str, object] = {}
 
-        information["有效相邻组合总次数"] = sum(model.totals.values()) # 确认训练数据规模
-        information["不同相邻组合数量"] = i2 = sum(len(c) for c in model.counts.values()) # 衡量模型存储规模
-        information["只出现一次的组合数量"] = i3 = sum(1 for c in model.counts.values() for cs in c.values() if cs == 1) # 衡量数据稀疏程度
+        information["有效相邻组合总次数"] = sum(model.__totals.values()) # 确认训练数据规模
+        information["不同相邻组合数量"] = i2 = sum(len(c) for c in model.__counts.values()) # 衡量模型存储规模
+        information["只出现一次的组合数量"] = i3 = sum(1 for c in model.__counts.values() for cs in c.values() if cs == 1) # 衡量数据稀疏程度
         information["只出现一次的组合占比"] = i3 / i2 # 衡量低频组合比例
-        information["仅有一种后继的前驱数量"] =  sum(1 for c in model.counts.values() if len(c) == 1) # 衡量确定性转移
-        information["平均后继种类数量"] =  i2 / len(model.counts) # 衡量分支规模
-        information["不同组合的平均出现次数"] =  sum(cs for c in model.counts.values() for cs in c.values()) / i2 # 衡量分支规模
-        information["后继种类最多的10个token"] =  Counter({t: len(c) for t, c in model.counts.items()}).most_common(10) # 寻找高计算成本节点
+        information["仅有一种后继的前驱数量"] =  sum(1 for c in model.__counts.values() if len(c) == 1) # 衡量确定性转移
+        information["平均后继种类数量"] =  i2 / len(model.__counts) # 衡量分支规模
+        information["不同组合的平均出现次数"] = sum(cs for c in model.__counts.values() for cs in c.values()) / i2 # 衡量分支规模
+        information["后继种类最多的10个token"] =  Counter({t: len(c) for t, c in model.__counts.items()}).most_common(10) # 寻找高计算成本节点
         information["条件熵"] = model.conditional_entropy # 衡量训练集不确定性
         information["困惑度"] = model.ppl # 衡量等效选择数量
 

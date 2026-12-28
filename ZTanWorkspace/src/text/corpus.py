@@ -8,7 +8,7 @@ from ztan import paths
 class Corpus:
     def __init__(self, folder_path):
         self.folder_path: Path = folder_path
-        self.texts: dict[str, str] = {}
+        self.texts = {}
         self.vocab: dict[str, int] = {}
         self.tops: list[tuple[str, int]] = []
 

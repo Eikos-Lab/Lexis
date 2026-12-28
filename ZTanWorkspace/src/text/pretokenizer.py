@@ -1,9 +1,9 @@
-import json
-
-BOUNDARY: int = -1
-
 from pathlib import Path
+
+import msgpack
 import regex as re
+
+BOUNDARY = -1  # 预分词软边界，训练完 BPE 后移除。
 
 
 class PreTokenizer:
@@ -34,43 +34,30 @@ class PreTokenizer:
 
     @staticmethod
     def split(
-            text: str,
-            *,
-            pattern: str | re.Pattern | None = None,
-            path: str | Path | None = None
-    ) -> list[str]:
-        if pattern is not None:
-            if isinstance(pattern, str):
-                pattern = re.compile(pattern)
-        else:
-            pattern = PreTokenizer.PATTERN
-        document: list[str] = pattern.findall(text)
-        if path:
-            PreTokenizer._save(path, [document])
-        return document
-
-    @staticmethod
-    def split_documents(
-        documents: list[str] | dict[str, str],
+        text: str,
         *,
-        pattern: str | None = None,
-        path: str | Path | None = None
-    ) -> list[list[str]]:
-        if pattern is not None:
-            if isinstance(pattern, str):
-                pattern = re.compile(pattern)
-        else:
-            pattern = PreTokenizer.PATTERN
-        texts: list[str] = documents.values() if isinstance(documents, dict) else documents
-        documents = [PreTokenizer.split(text, pattern=pattern) for text in texts]
-        if path:
-            PreTokenizer._save(path, documents)
-        return documents
+        pattern: str | re.Pattern | None = None,
+        path: str | Path | None = None,
+    ) -> list[str]:
+        if isinstance(pattern, str):
+            pattern = re.compile(pattern)
+        pieces = (pattern or PreTokenizer.PATTERN).findall(text)
+        if path is not None:
+            Path(path).write_bytes(msgpack.packb([pieces]))
+        return pieces
 
     @staticmethod
-    def _save(path: str | Path, documents:list[list[str]]) -> None:
-        with open(path, "w") as file:
-            json.dump(documents, file, ensure_ascii=False)
-
-
-
+    def split_segments(
+        segments: list[str | int], *, path: Path | None = None
+    ) -> list[str | int]:
+        """只分割文字，原样传递结构标记。"""
+        pieces: list[str | int] = []
+        for segment in segments:
+            if isinstance(segment, str):
+                pieces.extend(PreTokenizer.split(segment))
+            else:
+                pieces.append(segment)
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(msgpack.packb(pieces))
+        return pieces

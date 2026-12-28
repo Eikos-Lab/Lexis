@@ -2,34 +2,40 @@ import math
 import random
 from collections import Counter
 
+import msgpack
+
 from src.text.pretokenizer import BOUNDARY
+from ztan import paths
 
 
 class Unigram:
-    def __init__(self, tokens):
-        self.tokens: list[int] = [
+    def __init__(self):
+        self.__tokens: list[int] = []
+        self.__probs: dict[int, float] = {}
+
+    def train(self, tokens) -> None:
+        if tokens is None:
+            tokens: list[int] = msgpack.unpackb(paths.FINAL.TRAIN_TOKENS_PLAIN.read_bytes())
+        self.__tokens = [
             t for t in tokens
             if t != BOUNDARY
         ]
-        self.probs: dict[int, float] = {}
-        self.H: float = 0.0
-        self.H_Max: float = 0.0
-        self.H_Norm: float = 0.0
-        self.ppl = 0.0
-
-        self.train()
-        self.entropy()
-        self.perplexity()
-
-    def train(self) -> None:
-        frequency = Counter(self.tokens)
+        frequency = Counter(self.__tokens)
 
         total = frequency.total()
-        for k, v in frequency.items():
-            self.probs[k] = v / total
+        self.__probs = {
+            k: v / total
+            for k, v in frequency.items()
+        }
+
+    def performance(self) -> dict[str, str]:
+        pfm_dict: dict[str, str] = {}
+        self.__entropy(pfm_dict)
+        self.__perplexity(pfm_dict)
+        return pfm_dict
 
     def predict(self, token: int) -> float:
-        return self.probs.get(token, 0.0)
+        return self.__probs.get(token, 0.0)
 
     def generate(self,
                  length: int,
@@ -39,11 +45,11 @@ class Unigram:
             raise ValueError("Temperature must be non-negative")
 
         if temperature == 0:
-            best = max(self.probs, key=self.probs.get)
+            best = max(self.__probs, key=self.__probs.get)
             return [best] * length
 
-        keys = list(self.probs.keys())
-        values = list(self.probs.values())
+        keys = list(self.__probs.keys())
+        values = list(self.__probs.values())
 
         values = [
             v ** (1 / temperature)
@@ -56,18 +62,17 @@ class Unigram:
             k=length
         )
 
-    def entropy(self) -> None:
+    def __entropy(self, pfm_dict) -> None:
         H: float = 0.0
-        token_type_num = len(self.probs)
-        average_rate = 1 / token_type_num
 
-        for prob in self.probs.values():
+        for prob in self.__probs.values():
             h = -math.log2(prob) * prob
             H += h
 
-        self.H = H
-        self.H_Max = math.log2(len(self.probs))
-        self.H_Norm = H / self.H_Max
+        pfm_dict["H"] = H
+        pfm_dict["H_Max"] = math.log2(len(self.__probs))
+        pfm_dict["H_Norm"] = H / pfm_dict["H_Max"]
 
-    def perplexity(self) -> None:
-        self.ppl = 2 ** self.H
+    @staticmethod
+    def __perplexity(pfm_dict) -> None:
+        pfm_dict["ppl"] = 2 ** pfm_dict["H"]

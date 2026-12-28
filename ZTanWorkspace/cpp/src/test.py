@@ -8,19 +8,19 @@ tokens = [1, 1, 1, 1, 1, 1, 0]
 
 
 bpe = cpp.BPE(tokens, 2)
-
-print(bpe.get_tokens())
-print(bpe.get_widths())
-for e in bpe.get_pair_freq():
-    print(e.a, e.b, e.frequency, e.start)
-print(bpe.get_positions())
-
-bpe.train(3)
-print(bpe.get_tokens())
-print(bpe.get_widths())
-for e in bpe.get_pair_freq():
-    print(e.a, e.b, e.frequency, e.start)
-print(bpe.get_positions())
+#
+# print(bpe.get_tokens())
+# print(bpe.get_widths())
+# for e in bpe.get_pair_freq():
+#     print(e.a, e.b, e.frequency, e.start)
+# print(bpe.get_positions())
+#
+# bpe.train(3)
+# print(bpe.get_tokens())
+# print(bpe.get_widths())
+# for e in bpe.get_pair_freq():
+#     print(e.a, e.b, e.frequency, e.start)
+# print(bpe.get_positions())
 # [0, 1, 10, 2, 11, 3, 4, 12, 13, 5, 14, 6, 7, 16, 9, 8, 15]
 # [0, 1, 10, 2, 11, 3, 4, 12, -1, 5, 14, 6, 7, 16, 9, 8, 15]
 

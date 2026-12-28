@@ -36,9 +36,8 @@ class BPE {
     // 只在 entry 里面存储 start 以及 size(frequency) 最后在这里查找
     std::vector<int> positions = {};
 
-    // 统一边界 在预处理的时候记录的 BOUNDARY
-    // 之后可以通过预先记录的索引恢复文档边界和预分词边界
-    static constexpr int BOUNDARY = -1;
+    // 所有负数标记原样保留，不能成为任何 pair 的一端。
+    static constexpr int BOUNDARY_START = 0;
 
     // 复用临时内存
     // clear() 会将 size 归零，同时保留 capacity
@@ -109,23 +108,17 @@ public:
         return merges;
     }
 
-
-    std::priority_queue<Entry> get_pair_freq() {
-        return headq;
-    }
-
     std::vector<int> get_tokens() {
-        return tokens;
-    }
+        std::vector<int> final_tokens = {};
 
-    std::vector<int> get_widths() {
-        return widths;
+//        final_tokens.reserve(size_type n)
+        for(int i = 0; i < tokens.size(); ) {
+            int token = tokens[i];
+            final_tokens.push_back(token);
+            i += token < BOUNDARY_START ? 1 : widths[token];
+        }
+        return final_tokens;
     }
-
-    std::vector<int> get_positions() {
-        return positions;
-    }
-
 private:
 
     void merge(const Entry& entry, int new_id) {
@@ -153,12 +146,11 @@ private:
             new_id
             );
 
-            if (l_b >= 0 && tokens[l_b] != BOUNDARY && (edges.empty() || edges.back() != l_b))
+            if (l_b >= 0 && tokens[l_b] >= BOUNDARY_START && (edges.empty() || edges.back() != l_b))
                     edges.push_back(l_b);
-            if (r_b + 1 < tokens.size() && tokens[r_b + 1] != BOUNDARY && (edges.empty() || edges.back() != r_b))
+            if (r_b + 1 < tokens.size() && tokens[r_b + 1] >= BOUNDARY_START && (edges.empty() || edges.back() != r_b))
                     edges.push_back(r_b);
         }
-
         // 计数排序
         // 读取边界 统计频率
         touched.clear();
@@ -177,10 +169,6 @@ private:
         }
 
         int positions_pointer = positions.size();
-//        cursor.clear();
-//        // init 已经分配了对于整个训练至少需要的内存空间
-//        // 这里分配的只是避免在最后一轮中多合并出来的一部分新 pair
-//        cursor.reserve(2 * new_id + 1);
         for (int key : touched) {
             int f = counts[key];
             if (f < 2) continue;
@@ -235,8 +223,8 @@ private:
         for (std::size_t i = 0; i + 1 < tokens.size(); i++) {
             int a = tokens[i];
             int b = tokens[i + 1];
-            if(a == BOUNDARY) continue;
-            if(b == BOUNDARY) continue;;
+            if(a < BOUNDARY_START) continue;
+            if(b < BOUNDARY_START) continue;;
             counts[a * vocab_size + b]++;
         }
         // 统一入堆
@@ -259,8 +247,8 @@ private:
             // 提出 value
             int a = tokens[i];
             int b = tokens[i + 1];
-            if(a == BOUNDARY) continue;
-            if(b == BOUNDARY) continue;
+            if(a < BOUNDARY_START) continue;
+            if(b < BOUNDARY_START) continue;
             int key = a * vocab_size + b;
             if (counts[key] < 2)
                 continue;
