@@ -6,3 +6,5 @@
 
 #include "./src/entry.hpp"
 #include "./src/bpe.hpp"
+#include "./src/gd.hpp"
+#include "./src/dual.hpp"

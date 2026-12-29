@@ -3,17 +3,21 @@ import random
 import time
 from collections import defaultdict, Counter
 from itertools import pairwise
+from collections.abc import Sequence
 
 import msgpack
 
+from src.model.unigram import Unigram
 from src.text.pretokenizer import BOUNDARY
 from ztan import paths
 
 
 class Bigram:
-    def __init__(self):
+    def __init__(self, unigram_model: Unigram):
         self.__counts: defaultdict[int, Counter[int]] = defaultdict(Counter)
         self.__totals: dict[int, int] = {}
+        self.__lam: float = 0.1 # 模型超参数
+        self.__unigram_model = unigram_model
 
     def train(self, tokens, *, print_training_time: bool = False) -> None:
         if tokens is None:
@@ -32,17 +36,26 @@ class Bigram:
         if print_training_time:
             print(f"Bigram 训练耗时: {elapsed:.4f} s")
 
-    def performance(self) -> dict[str, str]:
-        pfm_dict: dict[str, str] = {}
-        self.__conditional_entropy(pfm_dict)
-        self.__perplexity(pfm_dict)
-        return pfm_dict
+    @property
+    def lam(self) -> float:
+        return self.__lam
 
-    def predict(self, current: int, target: int) -> float:
-        count = self.__counts.get(current)
-        if count is None:
-            return 0.0
-        return count[target] / self.__totals[current]
+    def get_count(self):
+        return self.__counts
+    def get_total(self):
+        return self.__totals
+
+    def predict(self, context: Sequence[int], token: int) -> float:
+        # 用一元线性插值为二元兜底
+        unigram_predict = self.__unigram_model.predict(context, token)
+        if not context:
+            return unigram_predict
+        last_token = context[-1]
+        count = self.__counts.get(last_token)
+        if not count:
+            return unigram_predict
+        bigram_predict = count.get(token, 0) / self.__totals[last_token]
+        return self.__lam * bigram_predict + (1.0 - self.__lam) * unigram_predict
 
     # 一阶马尔可夫链（First-order Markov Chain）
     def generate(
@@ -72,20 +85,3 @@ class Bigram:
                 results.append(start)
 
         return results
-
-    def __conditional_entropy(self, pfm_dict):
-        H: float = 0.0
-        N = sum(self.__totals.values())
-        for t, count in self.__counts.items():
-            single_H: float = 0.0
-            total = self.__totals[t]
-            for count_next in count.values():
-                t_next_prob = count_next / total
-                single_H += -math.log2(t_next_prob) * t_next_prob
-            H += (self.__totals[t] / N) * single_H
-
-        pfm_dict["H"] = H
-
-    @staticmethod
-    def __perplexity(pfm_dict) -> None:
-        pfm_dict["ppl"] = 2 ** pfm_dict["H"]

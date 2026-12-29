@@ -1,6 +1,7 @@
 import math
 import random
 from collections import Counter
+from collections.abc import Sequence
 
 import msgpack
 
@@ -9,9 +10,12 @@ from ztan import paths
 
 
 class Unigram:
-    def __init__(self):
+    def __init__(self, vocab_size):
         self.__tokens: list[int] = []
-        self.__probs: dict[int, float] = {}
+        self.__count: dict[int, int] = {}
+        self.__total: int = 0
+        self.__vocab_size = vocab_size
+        self.__alpha = 1e-3
 
     def train(self, tokens) -> None:
         if tokens is None:
@@ -22,20 +26,21 @@ class Unigram:
         ]
         frequency = Counter(self.__tokens)
 
-        total = frequency.total()
-        self.__probs = {
-            k: v / total
+        self.__total = frequency.total()
+        self.__count = {
+            k: v
             for k, v in frequency.items()
         }
 
-    def performance(self) -> dict[str, str]:
-        pfm_dict: dict[str, str] = {}
-        self.__entropy(pfm_dict)
-        self.__perplexity(pfm_dict)
-        return pfm_dict
+    # 统一上下文接口
+    def predict(self, context: Sequence[int], token: int) -> float:
+        _ = context  # 一元模型不依赖上文，显式忽略以对齐统一接口
+        # Add-α 平滑：分子分母均需用括号包住，且分母需乘以词表大小以保证概率和为 1
+        return (self.__count.get(token, 0) + self.__alpha) / (self.__total + self.__alpha * self.__vocab_size)
 
-    def predict(self, token: int) -> float:
-        return self.__probs.get(token, 0.0)
+    @property
+    def lam(self) -> float:
+        return self.__alpha
 
     def generate(self,
                  length: int,
@@ -45,14 +50,14 @@ class Unigram:
             raise ValueError("Temperature must be non-negative")
 
         if temperature == 0:
-            best = max(self.__probs, key=self.__probs.get)
+            best = max(self.__count, key=self.__count.get)
             return [best] * length
 
-        keys = list(self.__probs.keys())
-        values = list(self.__probs.values())
+        keys = list(self.__count.keys())
+        values = list(self.__count.values())
 
         values = [
-            v ** (1 / temperature)
+            (v / self.__total) ** (1 / temperature)
             for v in values
         ]
 
@@ -61,18 +66,3 @@ class Unigram:
             weights=values,
             k=length
         )
-
-    def __entropy(self, pfm_dict) -> None:
-        H: float = 0.0
-
-        for prob in self.__probs.values():
-            h = -math.log2(prob) * prob
-            H += h
-
-        pfm_dict["H"] = H
-        pfm_dict["H_Max"] = math.log2(len(self.__probs))
-        pfm_dict["H_Norm"] = H / pfm_dict["H_Max"]
-
-    @staticmethod
-    def __perplexity(pfm_dict) -> None:
-        pfm_dict["ppl"] = 2 ** pfm_dict["H"]

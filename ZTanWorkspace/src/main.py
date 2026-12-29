@@ -1,6 +1,7 @@
 # Ziyang Tan 2026 12 23
 ############################## Controller ###################################
 from dataclasses import dataclass
+from src.model.unigram import Unigram
 
 def main():
     state = PipelineState()
@@ -17,11 +18,13 @@ def main():
 
 @dataclass
 class PipelineState:
+    initial_vocab_size = 256
+    target_vocab_size = 8258
     # after 只用于 assert
     after_s1: str | None = None
     after_s2: str | None = None
     after_s3: list[int] | None = None
-    after_s4: str | None = None
+    after_s4: Unigram | None = None
     after_s5: str | None = None
     after_s6: str | None = None
     after_s7: str | None = None
@@ -32,6 +35,7 @@ from src.text.corpus import Corpus
 from src.text.pretokenizer import PreTokenizer
 from src.text.parser import Parser
 from ztan.memory import memory
+from src.evaluation.analysis import Analysis
 
 def stage_1(state: PipelineState):
     paths.create_workspace()
@@ -157,7 +161,7 @@ def stage_3(state: PipelineState):
     print(f"       Check & Export: {te - t1:.4f} s | {me - m1:.2f} MiB")
 
 ############################### STAGE 4 #####################################
-from src.model.unigram import Unigram
+# from src.model.unigram import Unigram
 
 def stage_4(state: PipelineState):
 
@@ -167,7 +171,7 @@ def stage_4(state: PipelineState):
     t0 = time.perf_counter()
     m0 = memory()
 
-    unigram_model = Unigram()
+    unigram_model = Unigram(state.target_vocab_size)
     unigram_model.train(state.after_s3)
 
     t1 = time.perf_counter()
@@ -175,16 +179,25 @@ def stage_4(state: PipelineState):
 
     length = 50
     temperature = 1.0
-    state.after_s4 = BPE.decode(unigram_model.generate(length, temperature), paths.BPE.VOCAB)
+    BPE.decode(unigram_model.generate(length, temperature), paths.BPE.VOCAB)
+    state.after_s4 = unigram_model
+
+    t2 = time.perf_counter()
+    m2 = memory()
+
+    val_tokens = msgpack.unpackb(paths.FINAL.VAL_TOKENS_PLAIN.read_bytes())
+    unigram_cross_entrpy = Analysis.cross_entrpy(unigram_model, val_tokens)
 
     te = time.perf_counter()
     me = memory()
 
     print(f"Stage 4: {te - t0:.4f} s | {me - m0:.2f} MiB")
     print(f"       Unigram Train       : {t1 - t0:.4f} s | {m1 - m0:.2f} MiB")
-    print(f"       Generate & Decode   : {te - t1:.4f} s | {me - m1:.2f} MiB")
+    print(f"       Generate & Decode   : {t2 - t1:.4f} s | {m2 - m1:.2f} MiB")
+    print(f"       Cross Entropy Cal   : {te - t2:.4f} s | {me - m2:.2f} MiB")
     print(f"       Length & Temperature: {length}, {temperature}")
-    print(f"       ppl                 : {unigram_model.performance()['ppl']:.6}")
+    print(f"       Unigram Cross Entrpy: {unigram_cross_entrpy:.4f}")
+    print(f"       VAL_PPL             : {2 ** unigram_cross_entrpy:.4f}")
 
 ############################### STAGE 5 #####################################
 from src.model.bigram import Bigram
@@ -197,7 +210,7 @@ def stage_5(state: PipelineState):
     t0 = time.perf_counter()
     m0 = memory()
 
-    bigram_model = Bigram()
+    bigram_model = Bigram(state.after_s4)
     bigram_model.train(state.after_s3)
 
     t1 = time.perf_counter()
@@ -207,14 +220,22 @@ def stage_5(state: PipelineState):
     temperature = 1.0
     state.after_s5 = BPE.decode(bigram_model.generate(257, length, temperature), paths.BPE.VOCAB)
 
+    t2 = time.perf_counter()
+    m2 = memory()
+
+    val_tokens = msgpack.unpackb(paths.FINAL.VAL_TOKENS_PLAIN.read_bytes())
+    bigram_cross_entrpy = Analysis.cross_entrpy(bigram_model, val_tokens)
+
     te = time.perf_counter()
     me = memory()
 
     print(f"Stage 5: {te - t0:.4f} s | {me - m0:.2f} MiB")
-    print(f"       Bigram Train       : {t1 - t0:.4f} s | {m1 - m0:.2f} MiB")
-    print(f"       Generate & Decode   : {te - t1:.4f} s | {me - m1:.2f} MiB")
+    print(f"       Bigram Train        : {t1 - t0:.4f} s | {m1 - m0:.2f} MiB")
+    print(f"       Generate & Decode   : {t2 - t1:.4f} s | {m2 - m1:.2f} MiB")
+    print(f"       Cross Entropy Cal   : {te - t2:.4f} s | {me - m2:.2f} MiB")
     print(f"       Length & Temperature: {length}, {temperature}")
-    print(f"       ppl                 : {bigram_model.performance()['ppl']:.6}")
+    print(f"       Bigram Cross Entrpy : {bigram_cross_entrpy:.4f}")
+    print(f"       VAL_PPL             : {2 ** bigram_cross_entrpy:.4f}")
 
 
 if __name__ == "__main__":
